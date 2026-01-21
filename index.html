@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Rundling Kantholz Rechner</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; }
+input { width: 80px; }
+button { margin: 5px; }
+canvas { border: 1px solid #333; margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<h2>Rundling / Kantholz Rechner</h2>
+
+Stamm-Ø (cm): <input id="diameter" value="60"><br>
+Stamm-Länge (m): <input id="length" value="12"><br><br>
+
+<h3>Kanthölzer (Reihenfolge zählt)</h3>
+<div id="beams"></div>
+<button onclick="addBeam()">+ Kantholz</button>
+<br><br>
+
+<button onclick="calculate()">Berechnen</button>
+
+<canvas id="canvas" width="500" height="500"></canvas>
+
+<p id="result"></p>
+
+<script>
+const kerf = 0.3; // 3 mm = 0.3 cm
+
+function addBeam(w=10,h=16){
+  const div = document.createElement("div");
+  div.innerHTML = `
+    Breite (cm): <input value="${w}">
+    Höhe (cm): <input value="${h}">
+    <button onclick="this.parentElement.remove()">x</button>
+  `;
+  document.getElementById("beams").appendChild(div);
+}
+
+addBeam();
+
+function calculate(){
+  const d = parseFloat(diameter.value);
+  const r = d/2;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0,0,500,500);
+
+  // Kreis zeichnen
+  ctx.beginPath();
+  ctx.arc(250,250,240,0,Math.PI*2);
+  ctx.stroke();
+
+  let y = -r;
+  let count = 0;
+
+  const beamDivs = document.querySelectorAll("#beams div");
+
+  beamDivs.forEach((div,i)=>{
+    const w = parseFloat(div.children[0].value);
+    const h = parseFloat(div.children[1].value);
+
+    while(y + h <= r){
+      let x = -r;
+      while(x + w <= r){
+        const cx = x + w/2;
+        const cy = y + h/2;
+        if(Math.sqrt(cx*cx + cy*cy) <= r){
+          drawBeam(x,y,w,h,i);
+          count++;
+        }
+        x += w + kerf;
+      }
+      y += h + kerf;
+    }
+  });
+
+  result.innerText = "Kanthölzer gesamt: " + count;
+}
+
+function drawBeam(x,y,w,h,i){
+  const ctx = canvas.getContext("2d");
+  const scale = 240/(parseFloat(diameter.value)/2);
+
+  ctx.fillStyle = ["#8bc34a","#03a9f4","#ffc107","#e91e63"][i%4];
+  ctx.fillRect(
+    250 + x*scale,
+    250 + y*scale,
+    w*scale,
+    h*scale
+  );
+}
+</script>
+
+</body>
+</html>
