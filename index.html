@@ -69,30 +69,47 @@ document.addEventListener("DOMContentLoaded", () => {
   const ctx = cv.getContext("2d");
   const resDiv = document.getElementById("erg");
 
+  const dEl        = document.getElementById("d");
+  const kerfEl     = document.getElementById("kerf");
+  const modeRealEl = document.getElementById("modeReal");
+  const kernfreiEl = document.getElementById("kernfrei");
+  const vierkernEl = document.getElementById("vierkern");
+  const nurkreisEl = document.getElementById("nurkreis");
+
+  const b1El = document.getElementById("b1");
+  const h1El = document.getElementById("h1");
+  const m1El = document.getElementById("m1");
+
+  const b2El = document.getElementById("b2");
+  const h2El = document.getElementById("h2");
+  const m2El = document.getElementById("m2");
+
+  const hbEl = document.getElementById("hb");
+
   document.getElementById("btn").addEventListener("click", berechnen);
 
   function berechnen(){
-    const D = parseFloat(d.value) || 60;     // Stamm-Ø in cm
-    const R = D/2;                           // Stamm-Radius in cm
-    const kerfMM = parseFloat(kerf.value) || 0;
-    const kerfCM = kerfMM/10;                // Schnittbreite in cm
+    const D = parseFloat(dEl.value)   || 60;   // Stamm-Ø in cm
+    const R = D/2;
+    const kerfMM = parseFloat(kerfEl.value) || 0;
+    const kerfCM = kerfMM/10;                 // Schnittbreite in cm
 
-    const modeReal = modeRealEl.checked;
-    const useKernfrei = kernfrei.checked;
-    const useVierkern = vierkern.checked;
-    const useNurKreis = nurkreis.checked || modeReal; // im Werkstattmodus immer im Kreis
+    const modeReal   = modeRealEl.checked;
+    const useKernfrei= kernfreiEl.checked;
+    const useVierkern= vierkernEl.checked;
+    const useNurKreis= nurkreisEl.checked || modeReal; // im Werkstattmodus immer im Kreis
 
-    const b1v = parseFloat(b1.value) || 0;
-    const h1v = parseFloat(h1.value) || 0;
-    const m1v = parseInt(m1.value)   || 0;
+    const b1v = parseFloat(b1El.value) || 0;
+    const h1v = parseFloat(h1El.value) || 0;
+    const m1v = parseInt(m1El.value)   || 0;
 
-    const b2v = parseFloat(b2.value) || 0;
-    const h2v = parseFloat(h2.value) || 0;
-    const m2v = parseInt(m2.value)   || 0;
+    const b2v = parseFloat(b2El.value) || 0;
+    const h2v = parseFloat(h2El.value) || 0;
+    const m2v = parseInt(m2El.value)   || 0;
 
-    const hbv = parseFloat(hb.value) || 0;   // Bretter-Höhe in cm
+    const hbv = parseFloat(hbEl.value) || 0;   // Bretter-Höhe
 
-    const scale = cv.width / D;              // cm → Pixel
+    const scale = cv.width / D;               // cm → Pixel
     const cx = cv.width/2;
     const cy = cv.height/2;
 
@@ -102,26 +119,25 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.arc(cx,cy,R*scale,0,Math.PI*2);
     ctx.stroke();
 
-    // Kernradius automatisch = größtes Kantholz (Höhe) / 2
+    // Kernradius = größtes Kantholz / 2
     const maxHForCore = Math.max(h1v||0,h2v||0);
     const coreRadius = maxHForCore>0 ? maxHForCore/2 : 0;
 
-    const parts = []; // platzierte Rechtecke (für Überschneidungsprüfung)
-    const list  = {}; // Ergebnisliste
+    const parts = []; // platzierte Rechtecke
+    const list  = {}; // Ergebnis-Liste
 
     function addToList(b,h){
       const key = `${Math.round(b)} × ${Math.round(h)} cm`;
       list[key] = (list[key] || 0) + 1;
     }
 
+    // Prüft, ob ein Rechteck an Position x,y mit Breite w, Höhe h erlaubt ist (in cm)
     function rectOK(x,y,w,h,opt){
-      // x,y,w,h in cm, Mittelpunkt Stamm bei (0,0)
-      const allowCore = opt && opt.allowCore; // Bretter dürfen Kern schneiden
-      const checkCircle = opt && opt.checkCircle;
-      const checkCore   = opt && opt.checkCore;
-      const check4kern  = opt && opt.check4kern;
+      const allowCore  = opt && opt.allowCore;
+      const checkCircle= opt && opt.checkCircle;
+      const checkCore  = opt && opt.checkCore;
+      const check4kern = opt && opt.check4kern;
 
-      // 4 Ecken
       const corners = [
         [x,     y],
         [x+w,   y],
@@ -136,14 +152,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      // kernfrei (Kernzone als Kreis um 0,0)
+      // kernfrei: Mitte darf nicht in Kernzone liegen
       if(checkCore && coreRadius>0 && !allowCore){
         const mx = x + w/2;
         const my = y + h/2;
         if(Math.hypot(mx,my) < coreRadius) return false;
       }
 
-      // Vier-Kern-Schnitt -> darf Achsen nicht schneiden
+      // Vier-Kern: Achsen dürfen nicht geschnitten werden
       if(check4kern && !allowCore){
         if(x < 0 && x+w > 0) return false;   // schneidet y-Achse
         if(y < 0 && y+h > 0) return false;   // schneidet x-Achse
@@ -171,7 +187,6 @@ document.addEventListener("DOMContentLoaded", () => {
     function placeKantholz(b,h,max,color){
       if(!b || !h) return 0;
       let count = 0;
-      // Raster symmetrisch um 0
       for(let y=-R; y+h<=R; y+=h+kerfCM){
         for(let x=-R; x+b<=R; x+=b+kerfCM){
           if(max>0 && count>=max) return count;
@@ -180,8 +195,8 @@ document.addEventListener("DOMContentLoaded", () => {
             {
               allowCore:false,
               checkCircle: useNurKreis,
-              checkCore: modeReal && useKernfrei,
-              check4kern: modeReal && useVierkern
+              checkCore:   modeReal && useKernfrei,
+              check4kern:  modeReal && useVierkern
             }
           );
           if(ok){
@@ -195,26 +210,24 @@ document.addEventListener("DOMContentLoaded", () => {
       return count;
     }
 
-    // 1) Kantholz 1 & 2 (Werkstattmodus berücksichtigt Kern & Vier-Kern)
+    // 1) Kantholz 1 & 2
     placeKantholz(b1v,h1v,m1v,"#8bc34a");
     placeKantholz(b2v,h2v,m2v,"#7cb342");
 
-    // 2) Bretter (ignorieren Kernfrei/Vier-Kern, aber berücksichtigen Kreis wenn gewünscht)
+    // 2) Bretter (ignorieren Kern & Vier-Kern, aber Kreis je nach Einstellung)
     if(hbv>0){
       const h = hbv;
       for(let y=-R; y+h<=R; y+=h+kerfCM){
-        // maximale Breite im Kreis für diese Höhe:
         const midY = y + h/2;
         const span = 2 * Math.sqrt(Math.max(0, R*R - midY*midY)); // volle Breite im Kreis
         if(span<=0) continue;
-        const w = span;                 // maximale Breite
-        const x = -w/2;                 // mittig
-
+        const w = span;
+        const x = -w/2;
         const ok = rectOK(
           x,y,w,h,
           {
-            allowCore:true,             // Kern darf durch Bretter geschnitten werden
-            checkCircle: useNurKreis,   // Werkstattmodus -> immer, sonst nach Häkchen
+            allowCore:true,            // Bretter dürfen Kern schneiden
+            checkCircle: useNurKreis,
             checkCore:false,
             check4kern:false
           }
@@ -227,7 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // Ergebnisliste ausgeben
+    // Ergebnis ausgeben
     const lines = Object.entries(list)
       .sort((a,b)=>a[0].localeCompare(b[0]))
       .map(([k,anz]) => `${anz} Stk ${k}`);
