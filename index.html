@@ -5,134 +5,142 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rundling / Kantholz Rechner</title>
 <style>
-body { font-family: Arial, sans-serif; padding: 12px; }
-input { width: 70px; margin: 2px; }
-button { padding: 6px 12px; margin-top: 10px; }
-canvas { border:1px solid #333; margin-top:10px; max-width:100%; }
-.section { margin-top: 10px; }
+body { font-family: Arial, sans-serif; background:#f4f4f4; }
+.container { max-width: 420px; margin:auto; background:#fff; padding:15px; border-radius:10px; }
+input { width:60px; margin:2px; }
+canvas { background:#fff; border:1px solid #aaa; display:block; margin:auto; }
+label { font-size:14px; }
+.result { margin-top:10px; font-size:14px; }
+button { padding:6px 12px; border-radius:8px; }
 </style>
 </head>
 
 <body>
-
+<div class="container">
 <h2>Rundling / Kantholz Rechner</h2>
 
-<div class="section">
-Stamm-Ø (cm): <input id="d" type="number" value="60">
-Schnittbreite (mm): <input id="kerf" type="number" value="4">
-</div>
+Stamm-Ø (cm): <input id="d" value="60">
+Schnittbreite (mm): <input id="s" value="4"><br><br>
 
-<div class="section">
 <label><input type="checkbox" id="kernfrei"> kernfrei</label>
 <label><input type="checkbox" id="vierkern"> Vier-Kern-Schnitt</label>
 <label><input type="checkbox" id="nurkreis" checked> nur im Kreis</label>
-</div>
 
 <hr>
 
-<div class="section">
 <b>Kantholz 1</b><br>
-B: <input id="b1" type="number" value="10">
-H: <input id="h1" type="number" value="16">
-Max: <input id="m1" type="number" value="0">
-</div>
+B: <input id="b1" value="10">
+H: <input id="h1" value="16">
+Max: <input id="m1" value="0"><br><br>
 
-<div class="section">
 <b>Kantholz 2</b><br>
-B: <input id="b2" type="number">
-H: <input id="h2" type="number">
-Max: <input id="m2" type="number" value="0">
-</div>
+B: <input id="b2">
+H: <input id="h2">
+Max: <input id="m2" value="0"><br><br>
 
-<div class="section">
 <b>Kantholz 3 (Bretter)</b><br>
-Höhe: <input id="h3" type="number" value="4">
+Höhe: <input id="hb"><br><br>
+
+<button onclick="berechnen()">Berechnen</button>
+
+<br><br>
+<canvas id="c" width="360" height="360"></canvas>
+
+<div class="result" id="erg"></div>
 </div>
-
-<button id="calc">Berechnen</button>
-
-<canvas id="cv" width="420" height="420"></canvas>
-
-<h3>Ergebnis</h3>
-<div id="result"></div>
 
 <script>
-document.addEventListener("DOMContentLoaded", () => {
+function berechnen() {
+const ctx = c.getContext("2d");
+ctx.clearRect(0,0,360,360);
 
-const el = id => document.getElementById(id);
-const cv = el("cv");
-const ctx = cv.getContext("2d");
+const D = +d.value;
+const R = 180;
+const scale = (R*2)/D;
+const kerf = (+s.value)/10 * scale;
 
-document.getElementById("calc").addEventListener("click", () => {
+const kernfrei = kernfreiBox = document.getElementById("kernfrei").checked;
+const vierkern = document.getElementById("vierkern").checked;
+const nurkreis = document.getElementById("nurkreis").checked;
 
-const d = +el("d").value;
-const r = d / 2;
-const kerf = el("kerf").value / 10;
-const kernfrei = el("kernfrei").checked;
-const vierkern = el("vierkern").checked;
+let parts = [];
 
-const scale = cv.width / d;
-const cx = cv.width/2;
-const cy = cv.height/2;
+function rectOK(x,y,w,h){
+const cx = 180, cy = 180;
+const corners = [
+[x,y],[x+w,y],[x,y+h],[x+w,y+h]
+];
+if(nurkreis){
+for(let c of corners){
+let dx=c[0]-cx, dy=c[1]-cy;
+if(Math.hypot(dx,dy)>R) return false;
+}}
+if(kernfrei){
+let kr = Math.max(h1.value||0,hb.value||0)/2*scale;
+let dx = (x+w/2)-cx;
+let dy = (y+h/2)-cy;
+if(Math.hypot(dx,dy)<kr) return false;
+}
+if(vierkern){
+let mx = 180, my = 180;
+if((x<mx && x+w>mx)||(y<my && y+h>my)) return false;
+}
+for(let p of parts){
+if(!(x+w<p.x||x>p.x+p.w||y+h<p.y||y>p.y+p.h)) return false;
+}
+return true;
+}
 
-ctx.clearRect(0,0,cv.width,cv.height);
+function fill(b,h,max){
+b*=scale; h*=scale;
+let cnt=0;
+for(let y=0;y<360;y+=h+kerf){
+for(let x=0;x<360;x+=b+kerf){
+if(rectOK(x,y,b,h)){
+parts.push({x,y,w:b,h:h});
+cnt++; if(max>0 && cnt>=max) return cnt;
+}}
+}
+return cnt;
+}
+
+let res=[];
+
+let c1=fill(+b1.value,+h1.value,+m1.value);
+if(c1) res.push(`${c1} Stk ${b1.value} × ${h1.value} cm`);
+
+let c2=0;
+if(b2.value && h2.value){
+c2=fill(+b2.value,+h2.value,+m2.value);
+if(c2) res.push(`${c2} Stk ${b2.value} × ${h2.value} cm`);
+}
+
+if(hb.value){
+let h=+hb.value*scale;
+let b=2;
+let cnt=0;
+for(let y=0;y<360;y+=h+kerf){
+let span=Math.sqrt(R*R-Math.pow(Math.abs(y+ h/2-180),2))*2;
+let w=span;
+let x=180-w/2;
+if(rectOK(x,y,w,h)){
+parts.push({x,y,w,h});
+cnt++;
+res.push(`1 Stk ${Math.round(w/scale)} × ${hb.value} cm`);
+}}
+}
+
 ctx.beginPath();
-ctx.arc(cx,cy,r*scale,0,Math.PI*2);
+ctx.arc(180,180,R,0,Math.PI*2);
 ctx.stroke();
 
-let liste = {};
-
-function add(b,h){
-  const k = `${Math.round(b)} × ${Math.round(h)}`;
-  liste[k] = (liste[k]||0)+1;
+ctx.fillStyle="#8bc34a";
+for(let p of parts){
+ctx.fillRect(p.x,p.y,p.w,p.h);
 }
 
-function place(b,h,max){
-  if(!b||!h) return;
-  let cnt = 0;
-
-  for(let y=-r;y+h<=r;y+=h+kerf){
-    for(let x=-r;x+b<=r;x+=b+kerf){
-      if(max>0 && cnt>=max) return;
-
-      let mx=x+b/2, my=y+h/2;
-      let dist=Math.sqrt(mx*mx+my*my);
-
-      if(kernfrei && dist < h) continue;
-      if(vierkern && Math.abs(mx)<h && Math.abs(my)<h) continue;
-      if(dist>r) continue;
-
-      ctx.fillStyle="#8bc34a";
-      ctx.fillRect(cx+x*scale,cy+y*scale,b*scale,h*scale);
-      add(b,h);
-      cnt++;
-    }
-  }
+erg.innerHTML="<b>Ergebnis</b><br>"+res.join("<br>");
 }
-
-place(+el("b1").value,+el("h1").value,+el("m1").value);
-place(+el("b2").value,+el("h2").value,+el("m2").value);
-
-const h3 = +el("h3").value;
-if(h3){
-  for(let y=-r;y+h3<=r;y+=h3+kerf){
-    let half = Math.sqrt(r*r - (y+h3/2)**2);
-    let bw = half*2;
-    if(bw<=0) continue;
-    ctx.fillStyle="#aed581";
-    ctx.fillRect(cx-half*scale,cy+y*scale,bw*scale,h3*scale);
-    add(bw,h3);
-  }
-}
-
-el("result").innerHTML =
-Object.entries(liste)
-.map(e=>`${e[1]} Stk ${e[0]} cm`)
-.join("<br>");
-
-});
-});
 </script>
-
 </body>
 </html>
