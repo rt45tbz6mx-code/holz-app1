@@ -2,97 +2,129 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Rundling Kantholz Rechner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rundling / Kantholz Rechner</title>
 <style>
-body { font-family: Arial, sans-serif; margin: 20px; }
-input { width: 80px; }
-button { margin: 5px; }
-canvas { border: 1px solid #333; margin-top: 20px; }
+body { font-family: Arial, sans-serif; padding: 12px; }
+input { width: 70px; }
+canvas { border:1px solid #333; margin-top:10px; max-width:100%; }
+.section { margin-top: 12px; }
+label { margin-right: 10px; }
+button { padding: 6px 12px; margin-top: 10px; }
 </style>
 </head>
+
 <body>
 
 <h2>Rundling / Kantholz Rechner</h2>
 
-Stamm-Ø (cm): <input id="diameter" value="60"><br>
-Stamm-Länge (m): <input id="length" value="12"><br><br>
+<div class="section">
+  Stamm-Ø (cm): <input id="d" type="number" value="60">
+  Länge (m): <input id="l" type="number" value="12">
+</div>
 
-<h3>Kanthölzer (Reihenfolge zählt)</h3>
-<div id="beams"></div>
-<button onclick="addBeam()">+ Kantholz</button>
-<br><br>
+<div class="section">
+  Schnittbreite (mm): <input id="kerf" type="number" value="4">
+</div>
 
-<button onclick="calculate()">Berechnen</button>
+<div class="section">
+  <label><input type="checkbox" id="kernfrei"> kernfrei schneiden</label>
+  <label><input type="checkbox" id="vierkern"> Vier-Kern-Schnitt</label>
+  <label><input type="checkbox" id="nurkreis" checked> nur im Kreis anzeigen</label>
+</div>
 
-<canvas id="canvas" width="500" height="500"></canvas>
+<hr>
 
-<p id="result"></p>
+<div class="section">
+<b>Kantholz 1</b><br>
+B: <input id="b1" type="number" value="10">
+H: <input id="h1" type="number" value="16">
+Max: <input id="m1" type="number" value="0">
+</div>
+
+<div class="section">
+<b>Kantholz 2</b><br>
+B: <input id="b2" type="number" value="">
+H: <input id="h2" type="number" value="">
+Max: <input id="m2" type="number" value="0">
+</div>
+
+<div class="section">
+<b>Kantholz 3 (Auto-Bretter)</b><br>
+Höhe: <input id="h3" type="number" value="4"> (Breite automatisch)
+</div>
+
+<button onclick="berechnen()">Berechnen</button>
+
+<canvas id="cv" width="420" height="420"></canvas>
+
+<h3>Ergebnis</h3>
+<div id="result"></div>
 
 <script>
-const kerf = 0.3; // 3 mm = 0.3 cm
-
-function addBeam(w=10,h=16){
-  const div = document.createElement("div");
-  div.innerHTML = `
-    Breite (cm): <input value="${w}">
-    Höhe (cm): <input value="${h}">
-    <button onclick="this.parentElement.remove()">x</button>
-  `;
-  document.getElementById("beams").appendChild(div);
-}
-
-addBeam();
-
-function calculate(){
-  const d = parseFloat(diameter.value);
+function berechnen(){
+  const d = +dEl.value;
   const r = d/2;
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0,0,500,500);
+  const kerf = kerfEl.value/10;
+  const kernfrei = kernfreiEl.checked;
+  const vierkern = vierkernEl.checked;
 
-  // Kreis zeichnen
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+
+  const scale = cv.width / d;
+  const cx = cv.width/2;
+  const cy = cv.height/2;
+
   ctx.beginPath();
-  ctx.arc(250,250,240,0,Math.PI*2);
+  ctx.arc(cx,cy,r*scale,0,Math.PI*2);
   ctx.stroke();
 
-  let y = -r;
-  let count = 0;
+  let cuts = [];
 
-  const beamDivs = document.querySelectorAll("#beams div");
+  function place(b,h,max){
+    if(!b||!h) return;
+    let cnt = 0;
+    for(let y=-r;y+h<=r;y+=h+kerf){
+      for(let x=-r;x+b<=r;x+=b+kerf){
+        if(max>0 && cnt>=max) return;
+        let mx = x+b/2, my=y+h/2;
+        let dist = Math.sqrt(mx*mx+my*my);
 
-  beamDivs.forEach((div,i)=>{
-    const w = parseFloat(div.children[0].value);
-    const h = parseFloat(div.children[1].value);
+        if(kernfrei && dist < h) continue;
+        if(vierkern && Math.abs(mx)<h && Math.abs(my)<h) continue;
+        if(dist > r) continue;
 
-    while(y + h <= r){
-      let x = -r;
-      while(x + w <= r){
-        const cx = x + w/2;
-        const cy = y + h/2;
-        if(Math.sqrt(cx*cx + cy*cy) <= r){
-          drawBeam(x,y,w,h,i);
-          count++;
-        }
-        x += w + kerf;
+        ctx.fillStyle="#8bc34a";
+        ctx.fillRect(cx+x*scale,cy+y*scale,b*scale,h*scale);
+        cuts.push(`${b}×${h}`);
+        cnt++;
       }
-      y += h + kerf;
     }
-  });
+  }
 
-  result.innerText = "Kanthölzer gesamt: " + count;
+  place(+b1.value,+h1.value,+m1.value);
+  place(+b2.value,+h2.value,+m2.value);
+
+  const h3v = +h3.value;
+  if(h3v){
+    for(let y=-r;y+h3v<=r;y+=h3v+kerf){
+      let maxB = Math.sqrt(r*r - (y+h3v/2)**2)*2;
+      if(maxB<=0) continue;
+      ctx.fillStyle="#aed581";
+      ctx.fillRect(cx-maxB/2*scale,cy+y*scale,maxB*scale,h3v*scale);
+      cuts.push(`${Math.round(maxB)}×${h3v}`);
+    }
+  }
+
+  let map = {};
+  cuts.forEach(c=>map[c]=(map[c]||0)+1);
+  result.innerHTML = Object.entries(map)
+    .map(e=>`${e[1]} Stk ${e[0]} cm`)
+    .join("<br>");
 }
 
-function drawBeam(x,y,w,h,i){
-  const ctx = canvas.getContext("2d");
-  const scale = 240/(parseFloat(diameter.value)/2);
-
-  ctx.fillStyle = ["#8bc34a","#03a9f4","#ffc107","#e91e63"][i%4];
-  ctx.fillRect(
-    250 + x*scale,
-    250 + y*scale,
-    w*scale,
-    h*scale
-  );
-}
+const dEl=d, kerfEl=kerf;
 </script>
 
 </body>
