@@ -6,9 +6,10 @@
 <title>Rundling / Kantholz Rechner</title>
 <style>
 body { font-family: Arial, sans-serif; padding: 12px; }
-input { width: 70px; }
+input { width: 70px; margin: 2px; }
 button { padding: 6px 12px; margin-top: 10px; }
 canvas { border:1px solid #333; margin-top:10px; max-width:100%; }
+.section { margin-top: 10px; }
 </style>
 </head>
 
@@ -16,18 +17,41 @@ canvas { border:1px solid #333; margin-top:10px; max-width:100%; }
 
 <h2>Rundling / Kantholz Rechner</h2>
 
-Stamm-Ø (cm): <input id="d" type="number" value="60"><br>
-Schnittbreite (mm): <input id="kerf" type="number" value="4"><br>
+<div class="section">
+Stamm-Ø (cm): <input id="d" type="number" value="60">
+Schnittbreite (mm): <input id="kerf" type="number" value="4">
+</div>
 
+<div class="section">
 <label><input type="checkbox" id="kernfrei"> kernfrei</label>
-<label><input type="checkbox" id="vierkern"> vier-kern</label><br><br>
+<label><input type="checkbox" id="vierkern"> Vier-Kern-Schnitt</label>
+<label><input type="checkbox" id="nurkreis" checked> nur im Kreis</label>
+</div>
 
-Kantholz B (cm): <input id="b" type="number" value="10">
-H (cm): <input id="h" type="number" value="16"><br>
+<hr>
+
+<div class="section">
+<b>Kantholz 1</b><br>
+B: <input id="b1" type="number" value="10">
+H: <input id="h1" type="number" value="16">
+Max: <input id="m1" type="number" value="0">
+</div>
+
+<div class="section">
+<b>Kantholz 2</b><br>
+B: <input id="b2" type="number">
+H: <input id="h2" type="number">
+Max: <input id="m2" type="number" value="0">
+</div>
+
+<div class="section">
+<b>Kantholz 3 (Bretter)</b><br>
+Höhe: <input id="h3" type="number" value="4">
+</div>
 
 <button id="calc">Berechnen</button>
 
-<canvas id="cv" width="400" height="400"></canvas>
+<canvas id="cv" width="420" height="420"></canvas>
 
 <h3>Ergebnis</h3>
 <div id="result"></div>
@@ -35,52 +59,78 @@ H (cm): <input id="h" type="number" value="16"><br>
 <script>
 document.addEventListener("DOMContentLoaded", () => {
 
-  const dEl = document.getElementById("d");
-  const kerfEl = document.getElementById("kerf");
-  const bEl = document.getElementById("b");
-  const hEl = document.getElementById("h");
-  const kernfreiEl = document.getElementById("kernfrei");
-  const vierkernEl = document.getElementById("vierkern");
-  const cv = document.getElementById("cv");
-  const result = document.getElementById("result");
+const el = id => document.getElementById(id);
+const cv = el("cv");
+const ctx = cv.getContext("2d");
 
-  document.getElementById("calc").addEventListener("click", () => {
-    const d = +dEl.value;
-    const r = d / 2;
-    const b = +bEl.value;
-    const h = +hEl.value;
-    const kerf = kerfEl.value / 10;
+document.getElementById("calc").addEventListener("click", () => {
 
-    const ctx = cv.getContext("2d");
-    ctx.clearRect(0,0,cv.width,cv.height);
+const d = +el("d").value;
+const r = d / 2;
+const kerf = el("kerf").value / 10;
+const kernfrei = el("kernfrei").checked;
+const vierkern = el("vierkern").checked;
 
-    const scale = cv.width / d;
-    const cx = cv.width/2;
-    const cy = cv.height/2;
+const scale = cv.width / d;
+const cx = cv.width/2;
+const cy = cv.height/2;
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, r*scale, 0, Math.PI*2);
-    ctx.stroke();
+ctx.clearRect(0,0,cv.width,cv.height);
+ctx.beginPath();
+ctx.arc(cx,cy,r*scale,0,Math.PI*2);
+ctx.stroke();
 
-    let count = 0;
+let liste = {};
 
-    for(let y=-r; y+h<=r; y+=h+kerf){
-      for(let x=-r; x+b<=r; x+=b+kerf){
-        let mx = x+b/2, my=y+h/2;
-        let dist = Math.sqrt(mx*mx+my*my);
+function add(b,h){
+  const k = `${Math.round(b)} × ${Math.round(h)}`;
+  liste[k] = (liste[k]||0)+1;
+}
 
-        if(kernfreiEl.checked && dist < h) continue;
-        if(vierkernEl.checked && Math.abs(mx)<h && Math.abs(my)<h) continue;
-        if(dist > r) continue;
+function place(b,h,max){
+  if(!b||!h) return;
+  let cnt = 0;
 
-        ctx.fillStyle="#8bc34a";
-        ctx.fillRect(cx+x*scale, cy+y*scale, b*scale, h*scale);
-        count++;
-      }
+  for(let y=-r;y+h<=r;y+=h+kerf){
+    for(let x=-r;x+b<=r;x+=b+kerf){
+      if(max>0 && cnt>=max) return;
+
+      let mx=x+b/2, my=y+h/2;
+      let dist=Math.sqrt(mx*mx+my*my);
+
+      if(kernfrei && dist < h) continue;
+      if(vierkern && Math.abs(mx)<h && Math.abs(my)<h) continue;
+      if(dist>r) continue;
+
+      ctx.fillStyle="#8bc34a";
+      ctx.fillRect(cx+x*scale,cy+y*scale,b*scale,h*scale);
+      add(b,h);
+      cnt++;
     }
+  }
+}
 
-    result.innerHTML = count + " Stück " + b + "×" + h + " cm";
-  });
+place(+el("b1").value,+el("h1").value,+el("m1").value);
+place(+el("b2").value,+el("h2").value,+el("m2").value);
+
+const h3 = +el("h3").value;
+if(h3){
+  for(let y=-r;y+h3<=r;y+=h3+kerf){
+    let half = Math.sqrt(r*r - (y+h3/2)**2);
+    let bw = half*2;
+    if(bw<=0) continue;
+    ctx.fillStyle="#aed581";
+    ctx.fillRect(cx-half*scale,cy+y*scale,bw*scale,h3*scale);
+    add(bw,h3);
+  }
+}
+
+el("result").innerHTML =
+Object.entries(liste)
+.map(e=>`${e[1]} Stk ${e[0]} cm`)
+.join("<br>");
+
+});
 });
 </script>
 
