@@ -22,7 +22,7 @@ label{font-size:14px;margin-right:8px}
 
   <div class="section">
     Stamm-Ø (cm): <input id="d" type="number" value="60">
-    Schnittbreite (mm): <input id="kerf" type="number" value="4">
+    Schnittbreite (mm): <input id="kerf" type="number" value="3">
   </div>
 
   <div class="section">
@@ -38,20 +38,19 @@ label{font-size:14px;margin-right:8px}
     <b>Kantholz 1</b><br>
     B: <input id="b1" type="number" value="10">
     H: <input id="h1" type="number" value="16">
-    Max: <input id="m1" type="number" value="0">
+    Max: <input id="m1" type="number" value="4">
   </div>
 
   <div class="section">
     <b>Kantholz 2</b><br>
     B: <input id="b2" type="number" value="5">
     H: <input id="h2" type="number" value="8">
-    Max: <input id="m2" type="number" value="0">
+    Max: <input id="m2" type="number" value="6">
   </div>
 
   <div class="section">
     <b>Kantholz 3 (Bretter)</b><br>
-    Höhe: <input id="hb" type="number" value="">
-    <!-- Breite automatisch maximal -->
+    Höhe: <input id="hb" type="number" value="6">
   </div>
 
   <div class="section">
@@ -119,9 +118,9 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.arc(cx,cy,R*scale,0,Math.PI*2);
     ctx.stroke();
 
-    // Kernradius = größtes Kantholz / 2
+    // Kernbreite = größtes Kantholz / 2 (Streifen, kein Kreis)
     const maxHForCore = Math.max(h1v||0,h2v||0);
-    const coreRadius = maxHForCore>0 ? maxHForCore/2 : 0;
+    const coreBand = maxHForCore>0 ? maxHForCore/2 : 0;
 
     const parts = []; // platzierte Rechtecke
     const list  = {}; // Ergebnis-Liste
@@ -131,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
       list[key] = (list[key] || 0) + 1;
     }
 
-    // Prüft, ob ein Rechteck an Position x,y mit Breite w, Höhe h erlaubt ist (in cm)
+    // Prüft, ob ein Rechteck an Position x,y mit Breite w, Höhe h erlaubt ist (in cm, Stammzentrum bei 0/0)
     function rectOK(x,y,w,h,opt){
       const allowCore  = opt && opt.allowCore;
       const checkCircle= opt && opt.checkCircle;
@@ -145,24 +144,27 @@ document.addEventListener("DOMContentLoaded", () => {
         [x+w, y+h]
       ];
 
-      // nur im Kreis?
+      // nur im Kreis -> alle Ecken im Kreis
       if(checkCircle){
         for(const [cxr,cyr] of corners){
           if(Math.hypot(cxr, cyr) > R) return false;
         }
       }
 
-      // kernfrei: Mitte darf nicht in Kernzone liegen
-      if(checkCore && coreRadius>0 && !allowCore){
-        const mx = x + w/2;
-        const my = y + h/2;
-        if(Math.hypot(mx,my) < coreRadius) return false;
+      const mx = x + w/2;
+      const my = y + h/2;
+
+      // kernfrei: vertikaler Kernstreifen (Herz getrennt)
+      if(checkCore && coreBand>0 && !allowCore){
+        const bandX = coreBand + w/2; // Sicherheitsabstand um Kern
+        if(Math.abs(mx) < bandX) return false;
       }
 
-      // Vier-Kern: Achsen dürfen nicht geschnitten werden
-      if(check4kern && !allowCore){
-        if(x < 0 && x+w > 0) return false;   // schneidet y-Achse
-        if(y < 0 && y+h > 0) return false;   // schneidet x-Achse
+      // Vier-Kern: zusätzlich horizontaler Streifen
+      if(check4kern && coreBand>0 && !allowCore){
+        const bandX = coreBand + w/2;
+        const bandY = coreBand + h/2;
+        if(Math.abs(mx) < bandX || Math.abs(my) < bandY) return false;
       }
 
       // Überschneidung mit bereits platzierten Teilen
