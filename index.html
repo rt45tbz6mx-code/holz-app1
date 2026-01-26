@@ -1,403 +1,672 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Rundling / Kantholz Rechner</title>
-<style>
-  body{
-    font-family:Arial,Helvetica,sans-serif;
-    background:#f4f4f4;
-    margin:0;
-  }
-  .container{
-    max-width:480px;
-    margin:10px auto;
-    background:#fff;
-    padding:12px 14px 16px;
-    border-radius:10px;
-  }
-  h2{margin-top:0}
-  input[type="number"]{
-    width:70px;
-    margin:2px;
-  }
-  label{
-    font-size:14px;
-    margin-right:8px;
-  }
-  .section{
-    margin-top:8px;
-  }
-  .section-title{
-    font-weight:bold;
-    margin-top:6px;
-  }
-  button{
-    padding:6px 12px;
-    border-radius:8px;
-    border:1px solid #ccc;
-    background:#eee;
-    cursor:pointer;
-  }
-  button:hover{
-    background:#e0e0e0;
-  }
-  canvas{
-    border:1px solid #999;
-    display:block;
-    margin:10px auto;
-    max-width:100%;
-    background:#fff;
-  }
-  #erg{
-    font-size:14px;
-    margin-top:8px;
-  }
-  hr{
-    margin-top:8px;
-    margin-bottom:6px;
-  }
-</style>
+  <meta charset="UTF-8">
+  <title>Rundling / Kantholz Rechner</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 1.5rem;
+      background: #f5f5f7;
+      color: #222;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 1.7rem;
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.06);
+      padding: 1.5rem 1.8rem 2rem;
+      display: grid;
+      grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    fieldset {
+      border: none;
+      margin: 0 0 1rem;
+      padding: 0 0 .5rem;
+      border-bottom: 1px solid #eee;
+    }
+
+    fieldset:last-of-type {
+      border-bottom: none;
+      margin-bottom: 0;
+    }
+
+    legend {
+      font-weight: 600;
+      margin-bottom: .4rem;
+    }
+
+    label {
+      font-size: .9rem;
+    }
+
+    .row {
+      display: flex;
+      gap: .6rem;
+      margin-bottom: .4rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .row > label {
+      flex: 1 0 120px;
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+    }
+
+    input[type="number"] {
+      width: 90px;
+      padding: .25rem .35rem;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: .9rem;
+    }
+
+    input[type="checkbox"] {
+      transform: translateY(1px);
+    }
+
+    button {
+      padding: .4rem .9rem;
+      border-radius: 999px;
+      border: none;
+      background: #007aff;
+      color: white;
+      cursor: pointer;
+      font-size: .95rem;
+      font-weight: 500;
+    }
+
+    button:hover {
+      background: #0061c9;
+    }
+
+    #canvasContainer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .75rem;
+    }
+
+    canvas {
+      background: #fafafa;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+    }
+
+    #results {
+      font-size: .9rem;
+      width: 100%;
+      max-height: 220px;
+      overflow: auto;
+      border-radius: 8px;
+      border: 1px solid #eee;
+      padding: .4rem .6rem;
+      background: #fcfcfc;
+    }
+
+    #results h3 {
+      margin: .2rem 0 .4rem;
+      font-size: .95rem;
+    }
+
+    #results ul {
+      margin: 0;
+      padding-left: 1.1rem;
+    }
+
+    #results li {
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .hint {
+      font-size: .8rem;
+      color: #777;
+      margin-top: -.2rem;
+      margin-bottom: .3rem;
+    }
+  </style>
 </head>
 <body>
-<div class="container">
-  <h2>Rundling / Kantholz Rechner</h2>
+  <div class="app">
+    <div>
+      <h1>Rundling / Kantholz Rechner</h1>
 
-  <div class="section">
-    Stamm-Ø (cm):
-    <input id="d" type="number" value="60" step="1">
-    Schnittbreite (mm):
-    <input id="kerf" type="number" value="3" step="0.1">
+      <fieldset>
+        <legend>Stamm &amp; Schnitt</legend>
+        <div class="row">
+          <label>Stamm-Ø (cm):
+            <input id="logDiameter" type="number" value="60" min="1" step="0.1">
+          </label>
+          <label>Schnittbreite (mm):
+            <input id="kerf" type="number" value="3" min="0" step="0.1">
+          </label>
+        </div>
+        <div class="row">
+          <label><input id="modeReal" type="checkbox" checked> Werkstattmodus (real)</label>
+        </div>
+        <div class="row">
+          <label><input id="coreFree" type="checkbox"> kernfrei</label>
+          <label><input id="fourCore" type="checkbox"> Vier-Kern-Schnitt</label>
+          <label><input id="onlyInside" type="checkbox"> nur im Kreis</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Dreh-Optionen</legend>
+        <div class="row">
+          <label><input id="rotateAll" type="checkbox"> alle 90° drehen (B↔H)</label>
+        </div>
+        <div class="row">
+          <label><input id="rotateBest" type="checkbox"> optimale Drehung pro Kantholz</label>
+        </div>
+        <p class="hint">Wenn nichts angehakt ist → Originalmaße (Variante 1).</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Kantholz 1</legend>
+        <div class="row">
+          <label>B:
+            <input id="b1" type="number" value="10" min="0" step="0.1">
+          </label>
+          <label>H:
+            <input id="h1" type="number" value="16" min="0" step="0.1">
+          </label>
+          <label>Max:
+            <input id="max1" type="number" value="4" min="0" step="1">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Kantholz 2</legend>
+        <div class="row">
+          <label>B:
+            <input id="b2" type="number" value="5" min="0" step="0.1">
+          </label>
+          <label>H:
+            <input id="h2" type="number" value="8" min="0" step="0.1">
+          </label>
+          <label>Max:
+            <input id="max2" type="number" value="10" min="0" step="1">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Kantholz 3 (Bretter)</legend>
+        <div class="row">
+          <label>Höhe:
+            <input id="h3" type="number" value="5" min="0" step="0.1">
+          </label>
+        </div>
+      </fieldset>
+
+      <button id="calcBtn">Berechnen</button>
+    </div>
+
+    <div id="canvasContainer">
+      <canvas id="logCanvas" width="600" height="600"></canvas>
+      <div id="results">
+        <h3>Ergebnis</h3>
+        <p>Noch nichts berechnet.</p>
+      </div>
+    </div>
   </div>
 
-  <div class="section">
-    <label><input type="checkbox" id="modeReal"> Werkstattmodus (real)</label><br>
-    <label><input type="checkbox" id="kernfrei"> kernfrei</label>
-    <label><input type="checkbox" id="vierkern"> Vier-Kern-Schnitt</label><br>
-    <label><input type="checkbox" id="nurkreis" checked> nur im Kreis</label>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Dreh-Optionen</div>
-    <label><input type="checkbox" id="rotAll"> alle 90° drehen (B↔H)</label><br>
-    <label><input type="checkbox" id="rotOpt"> optimale Drehung pro Kantholz</label><br>
-    <span style="font-size:11px;color:#555">
-      Wenn nichts angehakt ist → Originalmaße (Variante 1).
-    </span>
-  </div>
-
-  <hr>
-
-  <div class="section">
-    <b>Kantholz 1</b><br>
-    B: <input id="b1" type="number" value="10" step="0.1">
-    H: <input id="h1" type="number" value="16" step="0.1">
-    Max: <input id="m1" type="number" value="5" step="1">
-  </div>
-
-  <div class="section">
-    <b>Kantholz 2</b><br>
-    B: <input id="b2" type="number" value="5" step="0.1">
-    H: <input id="h2" type="number" value="8" step="0.1">
-    Max: <input id="m2" type="number" value="8" step="1">
-  </div>
-
-  <div class="section">
-    <b>Kantholz 3 (Bretter)</b><br>
-    Höhe: <input id="hb" type="number" value="5" step="0.1">
-  </div>
-
-  <div class="section">
-    <button id="btn">Berechnen</button>
-  </div>
-
-  <canvas id="cv" width="400" height="400"></canvas>
-
-  <div id="erg"><b>Ergebnis</b></div>
-</div>
-
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  const cv  = document.getElementById("cv");
-  const ctx = cv.getContext("2d");
-  const resDiv = document.getElementById("erg");
-
-  const dEl        = document.getElementById("d");
-  const kerfEl     = document.getElementById("kerf");
-  const modeRealEl = document.getElementById("modeReal");
-  const kernfreiEl = document.getElementById("kernfrei");
-  const vierkernEl = document.getElementById("vierkern");
-  const nurkreisEl = document.getElementById("nurkreis");
-
-  const rotAllEl   = document.getElementById("rotAll");
-  const rotOptEl   = document.getElementById("rotOpt");
-
-  const b1El = document.getElementById("b1");
-  const h1El = document.getElementById("h1");
-  const m1El = document.getElementById("m1");
-
-  const b2El = document.getElementById("b2");
-  const h2El = document.getElementById("h2");
-  const m2El = document.getElementById("m2");
-
-  const hbEl = document.getElementById("hb");
-
-  document.getElementById("btn").addEventListener("click", berechnen);
-
-  function berechnen(){
-    const D = parseFloat(dEl.value)   || 60;   // Stamm-Ø in cm
-    const R = D/2;
-    const kerfMM = parseFloat(kerfEl.value) || 0;
-    const kerfCM = kerfMM/10;                 // Schnittbreite in cm
-
-    const modeReal   = modeRealEl.checked;
-    const useKernfrei= kernfreiEl.checked;
-    const useVierkern= vierkernEl.checked;
-    const useNurKreis= nurkreisEl.checked || modeReal; // im Werkstattmodus immer im Kreis
-
-    const rotAll     = rotAllEl.checked;
-    const rotOpt     = rotOptEl.checked;
-
-    // Eingabemaße
-    let b1 = parseFloat(b1El.value) || 0;
-    let h1 = parseFloat(h1El.value) || 0;
-    let m1 = parseInt(m1El.value)   || 0;
-
-    let b2 = parseFloat(b2El.value) || 0;
-    let h2 = parseFloat(h2El.value) || 0;
-    let m2 = parseInt(m2El.value)   || 0;
-
-    const hb = parseFloat(hbEl.value) || 0;   // Bretter-Höhe
-
-    // Rotationslogik
-    function rotatePair(bin,hIn){
-      let B = bin, H = hIn;
-      if(rotAll){
-        [B,H] = [H,B];
-      } else if(rotOpt){
-        // einfache Heuristik: längere Seite vertikal (H),
-        // damit mehr Platz links/rechts für Bretter bleibt
-        if (B > H) [B,H] = [H,B];
-      }
-      return [B,H];
-    }
-    [b1,h1] = rotatePair(b1,h1);
-    [b2,h2] = rotatePair(b2,h2);
-
-    const scale = cv.width / D;               // cm → Pixel
-    const cx = cv.width/2;
-    const cy = cv.height/2;
-
-    ctx.clearRect(0,0,cv.width,cv.height);
-
-    // Stamm zeichnen
-    ctx.strokeStyle = "#888";
-    ctx.lineWidth   = 1;
-    ctx.beginPath();
-    ctx.arc(cx,cy,R*scale,0,Math.PI*2);
-    ctx.stroke();
-
-    // Kernstreifen-Breite basierend auf größtem Kantholz
-    const maxHForCore = Math.max(h1||0,h2||0);
-    const coreBand = maxHForCore>0 ? maxHForCore/2 + kerfCM/2 : 0;
-
-    const parts = []; // platzierte Rechtecke (nur Kantholz)
-    const list  = {}; // Ergebnis-Liste
-
-    function addToList(b,h){
-      const key = `${round1(b)} × ${round1(h)} cm`;
-      list[key] = (list[key] || 0) + 1;
-    }
-
-    function round1(v){
-      return Math.round(v*10)/10;
-    }
-
-    // Prüft, ob ein Rechteck an Position x,y mit Breite w, Höhe h erlaubt ist (in cm, Stammzentrum bei 0/0)
-    function rectOK(x,y,w,h,opt){
-      opt = opt || {};
-      const allowCore  = !!opt.allowCore;   // Bretter: true
-      const checkCircle= !!opt.checkCircle;
-      const checkCore  = !!opt.checkCore;
-      const check4kern = !!opt.check4kern;
-
+  <script>
+    // Kleine Hilfsfunktionen
+    function rectInsideCircle(rect, R, strict) {
+      // rect: {x,y,w,h} – x,y = Mittelpunkt in cm
+      const hw = rect.w / 2;
+      const hh = rect.h / 2;
       const corners = [
-        [x,     y],
-        [x+w,   y],
-        [x,   y+h],
-        [x+w, y+h]
+        {x: rect.x - hw, y: rect.y - hh},
+        {x: rect.x + hw, y: rect.y - hh},
+        {x: rect.x - hw, y: rect.y + hh},
+        {x: rect.x + hw, y: rect.y + hh},
       ];
-
-      // nur im Kreis -> alle Ecken im Kreis
-      if(checkCircle){
-        for(const [cxr,cyr] of corners){
-          if(Math.hypot(cxr, cyr) > R + 1e-6) return false;
-        }
+      if (!strict) {
+        // nur Mittelpunkt prüfen
+        return rect.x * rect.x + rect.y * rect.y <= R * R + 1e-6;
       }
+      return corners.every(c => c.x * c.x + c.y * c.y <= R * R + 1e-6);
+    }
 
-      const mx = x + w/2;
-      const my = y + h/2;
+    function rectsOverlap(a, b, gap = 0) {
+      return Math.abs(a.x - b.x) * 2 < (a.w + b.w + gap) &&
+             Math.abs(a.y - b.y) * 2 < (a.h + b.h + gap);
+    }
 
-      // kernfrei: vertikaler Kernstreifen (Herz getrennt)
-      if(checkCore && coreBand>0 && !allowCore){
-        if(Math.abs(mx) < coreBand) return false;
+    function addRectIfFits(list, rect, opts) {
+      const {R, onlyInside, kerfCm} = opts;
+      if (!rectInsideCircle(rect, R, onlyInside)) return false;
+      for (const r of list) {
+        if (rectsOverlap(rect, r, kerfCm / 2)) return false;
       }
-
-      // Vier-Kern: zusätzlich horizontaler Streifen
-      if(check4kern && coreBand>0 && !allowCore){
-        if(Math.abs(mx) < coreBand || Math.abs(my) < coreBand) return false;
-      }
-
-      // Überschneidung mit bereits platzierten Teilen
-      for(const p of parts){
-        if(!(x+w <= p.x || x >= p.x+p.w || y+h <= p.y || y >= p.y+p.h)){
-          return false;
-        }
-      }
+      list.push(rect);
       return true;
     }
 
-    function drawRect(x,y,w,h,color,fill=true){
+    // Hauptberechnung
+    function computeLayout() {
+      const D = parseFloat(document.getElementById('logDiameter').value) || 0;
+      const kerfMm = parseFloat(document.getElementById('kerf').value) || 0;
+      const kerfCmBase = kerfMm / 10; // mm -> cm
+
+      const modeReal = document.getElementById('modeReal').checked;
+      const coreFree = document.getElementById('coreFree').checked;
+      const fourCore = document.getElementById('fourCore').checked;
+      const onlyInside = document.getElementById('onlyInside').checked;
+      const rotateAll = document.getElementById('rotateAll').checked;
+      const rotateBest = document.getElementById('rotateBest').checked;
+
+      const R = D / 2;
+      if (R <= 0) return {rects: [], R};
+
+      const kerfCm = modeReal ? kerfCmBase : 0;
+      const halfKerf = kerfCm / 2;
+
+      // Eingaben Kantholz 1 + 2 + Bretter
+      function getDims(prefix) {
+        const b = parseFloat(document.getElementById('b' + prefix).value) || 0;
+        const h = parseFloat(document.getElementById('h' + prefix).value) || 0;
+        const max = parseInt(document.getElementById('max' + prefix).value || '0', 10);
+        return {b, h, max};
+      }
+
+      const k1 = getDims('1');
+      const k2 = getDims('2');
+      const h3 = parseFloat(document.getElementById('h3').value) || 0;
+
+      // Rotation anwenden
+      function orientDims(dim, forceSwap = false) {
+        let {b, h} = dim;
+        if (forceSwap || rotateAll) [b, h] = [h, b];
+        return {b, h};
+      }
+
+      const rects = [];
+
+      const packOpts = {R, onlyInside, kerfCm};
+
+      // ---- 1) Kantholz 1 platzieren ----
+      (function placeKantholz1() {
+        if (k1.b <= 0 || k1.h <= 0 || k1.max === 0) return;
+
+        // ggf. beste Orientierung bestimmen
+        let o1 = orientDims(k1);
+        if (rotateBest && !rotateAll) {
+          const a = orientDims(k1, false);
+          const s = orientDims(k1, true);
+          // Welche Orientierung passt theoretisch öfter in den Durchmesser?
+          const nA = Math.floor(D / (a.b + kerfCm)) * Math.floor(D / (a.h + kerfCm));
+          const nS = Math.floor(D / (s.b + kerfCm)) * Math.floor(D / (s.h + kerfCm));
+          o1 = nS > nA ? s : a;
+        }
+
+        const w = o1.b;
+        const h = o1.h;
+        if (w <= 0 || h <= 0) return;
+
+        const placed = [];
+
+        if (!coreFree && !fourCore) {
+          // Variante 1: genau zentriert, dann nach oben/unten Reihe
+          let count = 0;
+          let row = 0;
+          const stepY = h + kerfCm;
+          while (true) {
+            const ys = row === 0 ? [0] : [row * stepY, -row * stepY];
+            let anyInRow = false;
+            for (const y of ys) {
+              if (count >= k1.max && k1.max > 0) break;
+              const rect = {x: 0, y, w, h, type: 1};
+              if (rectInsideCircle(rect, R, onlyInside)) {
+                placed.push(rect);
+                count++;
+                anyInRow = true;
+              }
+            }
+            if (!anyInRow || (k1.max > 0 && count >= k1.max)) break;
+            row++;
+          }
+        } else if (coreFree && !fourCore) {
+          // kernfrei: zwei mittlere Säulen links/rechts vom Kern
+          let count = 0;
+          const baseX = halfKerf + w / 2;
+          const stepY = h + kerfCm;
+          let row = 0;
+          while (true) {
+            const ys = row === 0 ? [0] : [row * stepY, -row * stepY];
+            let anyInRow = false;
+            for (const y of ys) {
+              const xs = [-baseX, baseX];
+              for (const x of xs) {
+                if (k1.max > 0 && count >= k1.max) break;
+                const rect = {x, y, w, h, type: 1};
+                if (rectInsideCircle(rect, R, onlyInside)) {
+                  placed.push(rect);
+                  count++;
+                  anyInRow = true;
+                }
+              }
+            }
+            if (!anyInRow || (k1.max > 0 && count >= k1.max)) break;
+            row++;
+          }
+        } else if (fourCore) {
+          // Vier-Kern-Schnitt: vier Säulen in Quadranten (Ecke beim Kern)
+          let count = 0;
+          const baseX = halfKerf + w / 2;
+          const baseY0 = halfKerf + h / 2;
+          const stepY = h + kerfCm;
+
+          let row = 0;
+          while (true) {
+            const ys = row === 0
+              ? [baseY0, -baseY0]
+              : [baseY0 + row * stepY, -(baseY0 + row * stepY)];
+
+            let anyInRow = false;
+            for (const y of ys) {
+              const xs = [-baseX, baseX];
+              for (const x of xs) {
+                if (k1.max > 0 && count >= k1.max) break;
+                const rect = {x, y, w, h, type: 1};
+                if (rectInsideCircle(rect, R, onlyInside)) {
+                  placed.push(rect);
+                  count++;
+                  anyInRow = true;
+                }
+              }
+            }
+            if (!anyInRow || (k1.max > 0 && count >= k1.max)) break;
+            row++;
+          }
+        }
+
+        for (const r of placed) rects.push(r);
+      })();
+
+      // ---- 2) Kantholz 2 als Gitter um Kantholz 1 ----
+      (function placeKantholz2() {
+        if (k2.b <= 0 || k2.h <= 0 || k2.max === 0) return;
+
+        let o2 = orientDims(k2);
+        if (rotateBest && !rotateAll) {
+          const a = orientDims(k2, false);
+          const s = orientDims(k2, true);
+          const nA = Math.floor(D / (a.b + kerfCm)) * Math.floor(D / (a.h + kerfCm));
+          const nS = Math.floor(D / (s.b + kerfCm)) * Math.floor(D / (s.h + kerfCm));
+          o2 = nS > nA ? s : a;
+        }
+
+        const w = o2.b;
+        const h = o2.h;
+        if (w <= 0 || h <= 0) return;
+
+        const maxCount = k2.max > 0 ? k2.max : 9999;
+        let count = 0;
+
+        const placed = [];
+
+        const stepX = w + kerfCm;
+        const stepY = h + kerfCm;
+
+        // Wir starten von der Mitte und gehen in einem symmetrischen Raster nach außen
+        let row = 0;
+        while (true) {
+          const ys = row === 0 ? [0] : [row * stepY, -row * stepY];
+          let anyInRow = false;
+
+          for (const y of ys) {
+            let col = 0;
+            while (true) {
+              const xs = col === 0 ? [0] : [col * stepX, -col * stepX];
+              let anyInCol = false;
+
+              for (const x of xs) {
+                if (count >= maxCount) break;
+
+                // Kernbereich für k2 beachten (wie bei k1)
+                if (coreFree && !fourCore && Math.abs(x) < halfKerf + w / 2) continue;
+                if (fourCore &&
+                    Math.abs(x) < halfKerf + w / 2 &&
+                    Math.abs(y) < halfKerf + h / 2) continue;
+
+                const rect = {x, y, w, h, type: 2};
+                if (!rectInsideCircle(rect, R, onlyInside)) continue;
+
+                // Nicht auf Kantholz 1 oder 2 selbst drauf
+                let overlapsExisting = false;
+                for (const r of rects.concat(placed)) {
+                  if (rectsOverlap(rect, r, kerfCm / 2)) {
+                    overlapsExisting = true;
+                    break;
+                  }
+                }
+                if (overlapsExisting) continue;
+
+                placed.push(rect);
+                count++;
+                anyInCol = true;
+                anyInRow = true;
+
+                if (count >= maxCount) break;
+              }
+
+              col++;
+              if (!anyInCol || count >= maxCount) break;
+            }
+          }
+
+          if (!anyInRow || count >= maxCount) break;
+          row++;
+        }
+
+        for (const r of placed) rects.push(r);
+      })();
+
+      // ---- 3) Bretter (Kantholz 3) in Restflächen ----
+      (function placeBoards() {
+        if (h3 <= 0) return;
+
+        const haveK1 = k1.b > 0 && k1.h > 0 && k1.max !== 0;
+        const haveK2 = k2.b > 0 && k2.h > 0 && k2.max !== 0;
+
+        const boards = [];
+        const stepY = h3 + kerfCm;
+
+        // Von unten nach oben
+        let row = 0;
+        while (true) {
+          const ys = row === 0 ? [0] : [row * stepY, -row * stepY];
+          let any = false;
+
+          for (const y of ys) {
+            const halfH = h3 / 2;
+            if (Math.abs(y) + halfH > R) continue;
+
+            // Kreisabschnitt
+            const yTop = y + halfH;
+            const yBottom = y - halfH;
+            const yTest = Math.max(Math.abs(yTop), Math.abs(yBottom));
+            if (yTest > R) continue;
+            const xMax = Math.sqrt(R * R - yTest * yTest);
+
+            // Startintervall über gesamte Breite
+            let intervals = [[-xMax, xMax]];
+
+            // Wenn KEIN Kantholz1+2 → nur Bretter durch ganzen Stamm
+            const blockRects = haveK1 || haveK2 ? rects.filter(r =>
+              (r.type === 1 || r.type === 2) &&
+              Math.abs(r.y - y) * 2 < (r.h + h3 + kerfCm)
+            ) : [];
+
+            // Lücken zwischen Kantholz 1/2 aussparen
+            for (const r of blockRects) {
+              const rx1 = r.x - r.w / 2 - kerfCm / 2;
+              const rx2 = r.x + r.w / 2 + kerfCm / 2;
+
+              const newIntervals = [];
+              for (const [a, b] of intervals) {
+                if (rx2 <= a || rx1 >= b) {
+                  newIntervals.push([a, b]); // kein Überlapp
+                } else {
+                  if (rx1 > a + 0.1) newIntervals.push([a, rx1]);
+                  if (rx2 < b - 0.1) newIntervals.push([rx2, b]);
+                }
+              }
+              intervals = newIntervals;
+              if (!intervals.length) break;
+            }
+
+            for (const [a, b] of intervals) {
+              const width = b - a;
+              if (width <= 0.2) continue;
+
+              const rect = {
+                x: (a + b) / 2,
+                y,
+                w: width,
+                h: h3,
+                type: 3
+              };
+
+              if (!rectInsideCircle(rect, R, onlyInside)) continue;
+              boards.push(rect);
+              any = true;
+            }
+          }
+
+          if (!any) break;
+          row++;
+          if (row > 200) break; // Sicherheitsbremse
+        }
+
+        for (const r of boards) rects.push(r);
+      })();
+
+      return {rects, R};
+    }
+
+    // Zeichnen auf dem Canvas
+    function drawLayout(layout) {
+      const {rects, R} = layout;
+      const canvas = document.getElementById('logCanvas');
+      const ctx = canvas.getContext('2d');
+      const size = Math.min(canvas.width, canvas.height);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const scale = (size * 0.9) / (2 * R || 1); // cm -> px
+
+      // Kreis (Stamm)
+      ctx.save();
+      ctx.translate(cx, cy);
       ctx.beginPath();
-      ctx.rect(
-        cx + x*scale,
-        cy + y*scale,
-        w*scale,
-        h*scale
-      );
-      if(fill){
-        ctx.fillStyle = color;
-        ctx.fill();
-      }
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth   = 1;
+      ctx.arc(0, 0, R * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = "#bbb";
+      ctx.lineWidth = 2;
       ctx.stroke();
-    }
+      ctx.restore();
 
-    // Kandidaten innerhalb des Stammes generieren und nach Nähe zur Mitte sortieren
-    function generateCandidates(w,h){
-      const cand = [];
-      const stepX = w + kerfCM;
-      const stepY = h + kerfCM;
-      for(let y=-R; y+h<=R; y+=stepY){
-        for(let x=-R; x+w<=R; x+=stepX){
-          const mx = x + w/2;
-          const my = y + h/2;
-          if(Math.hypot(mx,my) <= R+1e-6){
-            const score = Math.abs(mx) + Math.abs(my); // Nähe zur Mitte
-            cand.push({x,y,score});
-          }
-        }
-      }
-      cand.sort((a,b)=>a.score-b.score);
-      return cand;
-    }
+      // Rechtecke
+      for (const r of rects) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const w = r.w * scale;
+        const h = r.h * scale;
+        const x = r.x * scale - w / 2;
+        const y = -r.y * scale - h / 2;
 
-    function placeKantholz(b,h,max,color,coreFlags){
-      if(!b || !h || max===0) return 0;
-      let count = 0;
-      const cand = generateCandidates(b,h);
-      for(const c of cand){
-        if(max>0 && count>=max) break;
-        const ok = rectOK(
-          c.x,c.y,b,h,
-          {
-            allowCore:false,
-            checkCircle: useNurKreis,
-            checkCore:   modeReal && useKernfrei,
-            check4kern:  modeReal && useVierkern
-          }
-        );
-        if(ok){
-          parts.push({x:c.x,y:c.y,w:b,h:h});
-          drawRect(c.x,c.y,b,h,color,true);
-          addToList(b,h);
-          count++;
-        }
-      }
-      return count;
-    }
+        // Farben je Typ
+        let fill = "#6fcf97"; // Kantholz 1
+        if (r.type === 2) fill = "#56ccf2";
+        if (r.type === 3) fill = "#f2c94c";
 
-    // 1) Kantholz 1 & 2 (werden in parts gespeichert)
-    placeKantholz(b1,h1,m1,"#66bb6a");
-    placeKantholz(b2,h2,m2,"#81c784");
-
-    // 2) Bretter (ignorieren Kern & Vier-Kern, füllen Rest rundherum)
-    if(hb>0){
-      const h = hb;
-      const minBoardW = 0.1; // minimale Breite, damit Mini-Stücke noch gezählt werden
-      // Wir gehen Zeile für Zeile von unten nach oben durch
-      for(let y=-R; y+h<=R; y+=h+kerfCM){
-        const yTop    = y;
-        const yBottom = y+h;
-        const midY    = y + h/2;
-        if(Math.abs(midY) > R) continue;
-
-        // maximaler Bereich im Kreis
-        const span = 2 * Math.sqrt(Math.max(0, R*R - midY*midY));
-        if(span<=0) continue;
-        const segStart = -span/2;
-        const segEnd   =  span/2;
-
-        // Blockierte Intervalle von Kantholz in dieser Zeile
-        const blocked = [];
-        for(const p of parts){
-          if(p.y < yBottom && p.y+p.h > yTop){ // vertikale Überdeckung
-            const bx1 = Math.max(segStart, p.x);
-            const bx2 = Math.min(segEnd,   p.x + p.w);
-            if(bx2 > bx1) blocked.push([bx1,bx2]);
-          }
-        }
-
-        blocked.sort((a,b)=>a[0]-b[0]);
-
-        // zusammenfassen
-        const merged = [];
-        for(const bInt of blocked){
-          if(!merged.length || bInt[0] > merged[merged.length-1][1]){
-            merged.push(bInt.slice());
-          }else{
-            merged[merged.length-1][1] = Math.max(merged[merged.length-1][1], bInt[1]);
-          }
-        }
-
-        // freie Intervalle → Bretter
-        let curX = segStart;
-        for(const [bx1,bx2] of merged){
-          if(bx1 - curX >= minBoardW){
-            makeBoard(curX, bx1, y, h);
-          }
-          curX = Math.max(curX, bx2);
-        }
-        if(segEnd - curX >= minBoardW){
-          makeBoard(curX, segEnd, y, h);
-        }
+        ctx.fillStyle = fill + "b0";
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
-    function makeBoard(x1,x2,y,h){
-      const w = x2 - x1;
-      const x = x1;
-      // Bretter dürfen Kern schneiden → allowCore:true; keine extra Prüfung
-      if(rectOK(x,y,w,h,{
-        allowCore:true,
-        checkCircle: useNurKreis,
-        checkCore:false,
-        check4kern:false
-      })){
-        drawRect(x,y,w,h,"#c5e1a5",true);
-        addToList(w,h);
+    // Ergebnistext erzeugen
+    function updateResults(layout) {
+      const {rects} = layout;
+      const out = document.getElementById('results');
+      out.innerHTML = "<h3>Ergebnis</h3>";
+
+      if (!rects.length) {
+        out.innerHTML += "<p>Keine Stücke im Kreis.</p>";
+        return;
       }
+
+      // Stücke gruppieren nach Typ + Maße (auf 1 Nachkommastelle)
+      const groups = new Map();
+      for (const r of rects) {
+        const w = +(Math.round(r.w * 10) / 10).toFixed(1);
+        const h = +(Math.round(r.h * 10) / 10).toFixed(1);
+        const key = r.type + "|" + w + "x" + h;
+        if (!groups.has(key)) groups.set(key, {type: r.type, w, h, count: 0});
+        groups.get(key).count++;
+      }
+
+      const types = {
+        1: "Kantholz 1",
+        2: "Kantholz 2",
+        3: "Bretter"
+      };
+
+      const sorted = Array.from(groups.values())
+        .sort((a, b) => a.type - b.type || a.h - b.h || a.w - b.w);
+
+      const ul = document.createElement('ul');
+      for (const g of sorted) {
+        const li = document.createElement('li');
+        li.textContent = `${g.count} Stk ${g.w} × ${g.h} cm (${types[g.type]})`;
+        ul.appendChild(li);
+      }
+      out.appendChild(ul);
     }
 
-    // Ergebnis ausgeben
-    const lines = Object.entries(list)
-      .sort((a,b)=>a[0].localeCompare(b[0]))
-      .map(([k,anz]) => `${anz} Stk ${k}`);
-    resDiv.innerHTML = "<b>Ergebnis</b><br>" + (lines.join("<br>") || "–");
-  }
-});
-</script>
+    document.getElementById('calcBtn').addEventListener('click', () => {
+      const layout = computeLayout();
+      drawLayout(layout);
+      updateResults(layout);
+    });
+
+    // Erste Berechnung beim Laden
+    window.addEventListener('load', () => {
+      const layout = computeLayout();
+      drawLayout(layout);
+      updateResults(layout);
+    });
+  </script>
 </body>
 </html>
