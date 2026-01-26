@@ -112,22 +112,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn").addEventListener("click", berechnen);
 
-  // Live-Neuberechnung bei Änderungen
   [
     dEl, kerfEl, modeRealEl, kernfreiEl, vierkernEl, nurkreisEl,
     b1El, h1El, m1El, b2El, h2El, m2El, hbEl
   ].forEach(el => el.addEventListener("change", berechnen));
 
   function berechnen(){
-    const D = parseFloat(dEl.value)   || 60;   // Stamm-Ø in cm
+    const D = parseFloat(dEl.value)   || 60;
     const R = D / 2;
     const kerfMM = parseFloat(kerfEl.value) || 0;
-    const kerfCM = kerfMM / 10;               // Schnittbreite in cm
+    const kerfCM = kerfMM / 10;
 
     const modeReal   = modeRealEl.checked;
     const useKernfrei= kernfreiEl.checked;
     const useVierkern= vierkernEl.checked;
-    const useNurKreis= nurkreisEl.checked || modeReal; // im Werkstattmodus immer im Kreis
+    const useNurKreis= nurkreisEl.checked || modeReal;
 
     const b1v = parseFloat(b1El.value) || 0;
     const h1v = parseFloat(h1El.value) || 0;
@@ -137,37 +136,31 @@ document.addEventListener("DOMContentLoaded", () => {
     const h2v = parseFloat(h2El.value) || 0;
     const m2v = parseInt(m2El.value, 10)   || 0;
 
-    const hbv = parseFloat(hbEl.value) || 0;   // Bretter-Höhe
+    const hbv = parseFloat(hbEl.value) || 0;
 
-    const scale = cv.width / D;                // cm → Pixel
+    const scale = cv.width / D;
     const cx = cv.width / 2;
     const cy = cv.height / 2;
     const radiusPx = R * scale;
 
     ctx.clearRect(0,0,cv.width,cv.height);
 
-    // Stammlinie
     ctx.beginPath();
     ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
     ctx.strokeStyle = "#555";
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Spiegel-Faktor: oben/unten oder 4 Quadranten
     const mirrorFactor = useVierkern ? 4 : 2;
 
-    // -------- Basis-Layout (nur obere Hälfte) in cm --------
-    const basePieces = []; // {x,y,w,h,type}
+    const basePieces = []; // nur obere Hälfte in cm
 
-    // Wir gehen von außen (Rinde) nach innen (Kern)
-    let currentY = -R;
+    let currentY = -R; // von oben Richtung Zentrum
 
-    // Hilfsfunktion: Grundmenge pro Typ so begrenzen,
-    // dass Gesamtstückzahl (nach Spiegelung) <= Max ist
     function baseMaxFromTotal(maxTotal){
       if(!maxTotal || maxTotal <= 0) return 0;
       const bm = Math.floor(maxTotal / mirrorFactor);
-      return bm < 0 ? 0 : bm; // sicherheit
+      return bm < 0 ? 0 : bm;
     }
 
     function placeType(widthCm, heightCm, baseMax, type){
@@ -184,39 +177,83 @@ document.addEventListener("DOMContentLoaded", () => {
 
         let rowFilled = false;
         while (x + widthCm <= halfWidth + 1e-6 && placed < baseMax) {
-          basePieces.push({
-            x, y: currentY, w: widthCm, h: heightCm, type
-          });
+          basePieces.push({ x, y: currentY, w: widthCm, h: heightCm, type });
           placed++;
           rowFilled = true;
           x += widthCm + kerfCM;
         }
 
         currentY += heightCm + kerfCM;
-        if (!rowFilled) currentY += 0.5; // wenn gar nix reinpasst
+        if (!rowFilled) currentY += 0.5;
       }
-
       return placed;
     }
 
-    // REIHENFOLGE: von außen nach innen
-    // 1. Bretter (am Rand)
-    let baseMaxPlanks = 9999; // kein Limit, nur Platz begrenzt
-    if (hbv > 0) {
-      const bw = b2v > 0 ? b2v : 5; // Brettbreite
-      placeType(bw, hbv, baseMaxPlanks, "plank");
-    }
-
-    // 2. Kantholz 2
+    // 1) Kantholz 2 (mittlere Ware)
     const baseMaxK2 = baseMaxFromTotal(m2v);
     placeType(b2v, h2v, baseMaxK2, "k2");
 
-    // 3. Kantholz 1 (größtes in der Mitte)
+    // 2) Kantholz 1 (Hauptware innen)
     const baseMaxK1 = baseMaxFromTotal(m1v);
     placeType(b1v, h1v, baseMaxK1, "k1");
 
-    // -------- Zeichnen + Ergebnis zählen --------
-    const resultMap = {}; // "B×H" -> count
+    // 3) Bretter: füllen REST in jeder Reihe
+    function subtractIntervalList(intervals, s, e){
+      const res = [];
+      for(const int of intervals){
+        if(e <= int.start || s >= int.end){
+          res.push(int);
+        } else {
+          if(s > int.start + 1e-6){
+            res.push({ start:int.start, end:s });
+          }
+          if(e < int.end - 1e-6){
+            res.push({ start:e, end:int.end });
+          }
+        }
+      }
+      return res;
+    }
+
+    function fillBoards(heightCm){
+      if(!heightCm) return;
+      const step = heightCm + kerfCM;
+
+      for(let y=-R; y + heightCm <= 0 + 1e-6; y += step){
+        const rowCenterY = y + heightCm/2;
+        const inside = R*R - rowCenterY*rowCenterY;
+        if(inside <= 0) continue;
+
+        let halfWidth = Math.sqrt(inside);
+        let intervals = [{ start:-halfWidth, end: halfWidth }];
+
+        // vorhandene Kanthölzer aus dieser Reihe ausschneiden
+        basePieces.forEach(p => {
+          if(p.type === "plank") return; // Bretter selbst ignorieren
+          if(p.y >= y + heightCm || p.y + p.h <= y) return;
+          const s = p.x;
+          const e = p.x + p.w;
+          intervals = subtractIntervalList(intervals, s, e);
+        });
+
+        intervals.forEach(int => {
+          const w = int.end - int.start;
+          if(w <= 0.1) return;
+          basePieces.push({
+            x:int.start,
+            y,
+            w,
+            h:heightCm,
+            type:"plank"
+          });
+        });
+      }
+    }
+
+    fillBoards(hbv);
+
+    // ---------- Zeichnen + Ergebnis ----------
+    const resultMap = {};
 
     function addResult(b,h){
       const key = `${Math.round(b*10)/10} × ${Math.round(h*10)/10} cm`;
@@ -224,16 +261,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function drawPieceCm(xCm, yCm, wCm, hCm, type){
-      // Mittelpunkt (in cm, bezogen auf 0/0)
       const mx = xCm + wCm/2;
       const my = yCm + hCm/2;
       const dist = Math.hypot(mx, my);
 
       if (useNurKreis && dist > R) return;
 
-      // kernfrei: nur Kantholz (k1/k2) raus aus dem Kern
       if (modeReal && useKernfrei && (type === "k1" || type === "k2")) {
-        const coreRadius = Math.max(h1v||0, h2v||0) / 2 || (D * 0.08);
+        const coreRadius = (Math.max(h1v||0, h2v||0) || (D*0.2)) * 0.35;
         if (dist < coreRadius) return;
       }
 
@@ -259,36 +294,27 @@ document.addEventListener("DOMContentLoaded", () => {
       addResult(wCm, hCm);
     }
 
-    // Spiegeln: oben/unten oder 4 Quadranten
     basePieces.forEach(p => {
       const {x, y, w, h, type} = p;
 
       if (!useVierkern) {
-        // Nur oben/unten
         drawPieceCm(x, y, w, h, type);          // oben
         drawPieceCm(x, -y - h, w, h, type);     // unten
       } else {
-        // Vier-Kern: vier Quadranten
         const absX = Math.abs(x);
-        // Q1: oben rechts
-        drawPieceCm(absX, y, w, h, type);
-        // Q2: oben links
-        drawPieceCm(-absX - w, y, w, h, type);
-        // Q3: unten rechts
-        drawPieceCm(absX, -y - h, w, h, type);
-        // Q4: unten links
-        drawPieceCm(-absX - w, -y - h, w, h, type);
+        drawPieceCm(absX,        y,      w, h, type);
+        drawPieceCm(-absX - w,   y,      w, h, type);
+        drawPieceCm(absX,       -y - h,  w, h, type);
+        drawPieceCm(-absX - w,  -y - h,  w, h, type);
       }
     });
 
-    // Kreis erneut drüber
     ctx.beginPath();
     ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
     ctx.strokeStyle = "#777";
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Ergebnis ausgeben
     const entries = Object.entries(resultMap)
       .sort((a,b)=>a[0].localeCompare(b[0]))
       .map(([k,anz]) => `${anz} Stk ${k}`);
@@ -296,7 +322,6 @@ document.addEventListener("DOMContentLoaded", () => {
     resDiv.innerHTML = "<b>Ergebnis</b><br>" + (entries.join("<br>") || "–");
   }
 
-  // Initial
   berechnen();
 });
 </script>
