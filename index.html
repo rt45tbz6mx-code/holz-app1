@@ -63,14 +63,14 @@ label{font-size:14px;margin-right:8px}
     <b>Kantholz 1</b><br>
     B: <input id="b1" type="number" value="10">
     H: <input id="h1" type="number" value="16">
-    Max: <input id="m1" type="number" value="4">
+    Max: <input id="m1" type="number" value="5">
   </div>
 
   <div class="section">
     <b>Kantholz 2</b><br>
     B: <input id="b2" type="number" value="5">
     H: <input id="h2" type="number" value="8">
-    Max: <input id="m2" type="number" value="6">
+    Max: <input id="m2" type="number" value="8">
   </div>
 
   <div class="section">
@@ -153,9 +153,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const mirrorFactor = useVierkern ? 4 : 2;
 
-    const basePieces = []; // nur obere Hälfte in cm
-
-    let currentY = -R; // von oben Richtung Zentrum
+    // ----- Hilfsfunktionen fürs Layout -----
+    const basePieces = []; // nur obere Hälfte (y <= 0)
 
     function baseMaxFromTotal(maxTotal){
       if(!maxTotal || maxTotal <= 0) return 0;
@@ -163,41 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return bm < 0 ? 0 : bm;
     }
 
-    function placeType(widthCm, heightCm, baseMax, type){
-      if(!widthCm || !heightCm || !baseMax) return 0;
-      let placed = 0;
-
-      while (currentY + heightCm <= 0 && placed < baseMax) {
-        const rowCenterY = currentY + heightCm / 2;
-        const inside = R*R - rowCenterY*rowCenterY;
-        if (inside <= 0) break;
-
-        const halfWidth = Math.sqrt(inside);
-        let x = -halfWidth;
-
-        let rowFilled = false;
-        while (x + widthCm <= halfWidth + 1e-6 && placed < baseMax) {
-          basePieces.push({ x, y: currentY, w: widthCm, h: heightCm, type });
-          placed++;
-          rowFilled = true;
-          x += widthCm + kerfCM;
-        }
-
-        currentY += heightCm + kerfCM;
-        if (!rowFilled) currentY += 0.5;
-      }
-      return placed;
-    }
-
-    // 1) Kantholz 2 (mittlere Ware)
-    const baseMaxK2 = baseMaxFromTotal(m2v);
-    placeType(b2v, h2v, baseMaxK2, "k2");
-
-    // 2) Kantholz 1 (Hauptware innen)
-    const baseMaxK1 = baseMaxFromTotal(m1v);
-    placeType(b1v, h1v, baseMaxK1, "k1");
-
-    // 3) Bretter: füllen REST in jeder Reihe
+    // Intervalle: freie Bereiche in einer Zeile [start,end]
     function subtractIntervalList(intervals, s, e){
       const res = [];
       for(const int of intervals){
@@ -215,22 +180,133 @@ document.addEventListener("DOMContentLoaded", () => {
       return res;
     }
 
+    // Rechtecke an eine zentrale Reihe (y-Zentrum = rowCenter) legen,
+    // von der Mitte nach außen.
+    function placeRowCentered(widthCm, heightCm, rowCenter, maxPieces, type, cutCore){
+      if(maxPieces <= 0) return 0;
+
+      const inside = R*R - rowCenter*rowCenter;
+      if(inside <= 0) return 0;
+
+      const halfWidth = Math.sqrt(inside);
+      let intervals = [{ start:-halfWidth, end: halfWidth }];
+
+      // vorhandene Stücke in dieser Reihe abziehen (damit K2 nicht über K1 liegt)
+      basePieces.forEach(p => {
+        if(p.y > rowCenter + heightCm/2 || p.y + p.h < rowCenter - heightCm/2) return;
+        const s = p.x;
+        const e = p.x + p.w;
+        intervals = subtractIntervalList(intervals, s, e);
+      });
+
+      // kernfrei: Kernband aus der Mitte rausnehmen (nur für Kanthölzer)
+      if(cutCore){
+        const kernBand = widthCm; // etwa ein Kantholz breit
+        intervals = subtractIntervalList(intervals, -kernBand/2, kernBand/2);
+      }
+
+      let placed = 0;
+      const yTop = rowCenter - heightCm/2;
+
+      // von Mitte nach links/rechts belegen
+      intervals.forEach(int => {
+        // zuerst Mitte in diesem Intervall
+        let left = int.start;
+        let right = int.end;
+        // wir legen Stücke nebeneinander mit Kerf
+        let x = 0;
+        // nach rechts
+        while(x + widthCm/2 <= right && placed < maxPieces){
+          const xLeft = x - widthCm/2;
+          const xRight= x + widthCm/2;
+          if(xLeft >= left && xRight <= right){
+            basePieces.push({ x:xLeft, y:yTop, w:widthCm, h:heightCm, type });
+            placed++;
+          }
+          x += widthCm + kerfCM;
+        }
+        // nach links
+        x = -(widthCm + kerfCM);
+        while(x - widthCm/2 >= left && placed < maxPieces){
+          const xLeft = x - widthCm/2;
+          const xRight= x + widthCm/2;
+          if(xLeft >= left && xRight <= right){
+            basePieces.push({ x:xLeft, y:yTop, w:widthCm, h:heightCm, type });
+            placed++;
+          }
+          x -= widthCm + kerfCM;
+        }
+      });
+
+      return placed;
+    }
+
+    // Von der Mitte nach außen: 0, +, -, ++, -- ...
+    function placeCenteredBands(widthCm, heightCm, maxTotal, type, cutCore){
+      let baseMax = baseMaxFromTotal(maxTotal);
+      // Wenn Max 0 → „so viel wie geht“
+      if(maxTotal === 0){
+        baseMax = 9999;
+      }
+      if(!widthCm || !heightCm || baseMax <= 0) return;
+
+      const step = heightCm + kerfCM;
+      let placed = 0;
+      let k = 0;
+      while(true){
+        const offset = k * step;
+        if(offset + heightCm/2 > R + 1e-6) break;
+
+        const centers = k === 0 ? [0] : [ offset, -offset ];
+
+        for(const c of centers){
+          const added = placeRowCentered(
+            widthCm, heightCm, c,
+            baseMax - placed,
+            type,
+            cutCore
+          );
+          placed += added;
+          if(placed >= baseMax) return;
+        }
+        k++;
+      }
+    }
+
+    // 1) Kantholz 1 (zentriert, Kern ggf. frei, Hauptware)
+    placeCenteredBands(
+      b1v, h1v,
+      m1v,
+      "k1",
+      useKernfrei // Kern frei schneiden
+    );
+
+    // 2) Kantholz 2 (außen um K1 herum)
+    placeCenteredBands(
+      b2v, h2v,
+      m2v,
+      "k2",
+      false // K2 darf ruhig über Kern gehen, Kern wird schon durch K1-Schnitt frei
+    );
+
+    // 3) Bretter als Restfüllung (nur wenn Höhe > 0)
     function fillBoards(heightCm){
       if(!heightCm) return;
       const step = heightCm + kerfCM;
 
-      for(let y=-R; y + heightCm <= 0 + 1e-6; y += step){
-        const rowCenterY = y + heightCm/2;
-        const inside = R*R - rowCenterY*rowCenterY;
+      for(let rowCenter = -R + heightCm/2; rowCenter <= 0 + 1e-6; rowCenter += step){
+        const inside = R*R - rowCenter*rowCenter;
         if(inside <= 0) continue;
 
-        let halfWidth = Math.sqrt(inside);
+        const halfWidth = Math.sqrt(inside);
         let intervals = [{ start:-halfWidth, end: halfWidth }];
 
-        // vorhandene Kanthölzer aus dieser Reihe ausschneiden
+        // alle bestehenden Kanthölzer der Reihe abziehen
         basePieces.forEach(p => {
-          if(p.type === "plank") return; // Bretter selbst ignorieren
-          if(p.y >= y + heightCm || p.y + p.h <= y) return;
+          if(p.type === "plank") return;
+          const rowTop = rowCenter - heightCm/2;
+          const rowBottom = rowCenter + heightCm/2;
+          if(p.y >= rowBottom || p.y + p.h <= rowTop) return;
           const s = p.x;
           const e = p.x + p.w;
           intervals = subtractIntervalList(intervals, s, e);
@@ -238,10 +314,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         intervals.forEach(int => {
           const w = int.end - int.start;
-          if(w <= 0.1) return;
+          if(w <= 0.2) return;
           basePieces.push({
             x:int.start,
-            y,
+            y:rowCenter - heightCm/2,
             w,
             h:heightCm,
             type:"plank"
@@ -266,11 +342,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const dist = Math.hypot(mx, my);
 
       if (useNurKreis && dist > R) return;
-
-      if (modeReal && useKernfrei && (type === "k1" || type === "k2")) {
-        const coreRadius = (Math.max(h1v||0, h2v||0) || (D*0.2)) * 0.35;
-        if (dist < coreRadius) return;
-      }
 
       const xPx = cx + xCm * scale;
       const yPx = cy + yCm * scale;
@@ -298,14 +369,16 @@ document.addEventListener("DOMContentLoaded", () => {
       const {x, y, w, h, type} = p;
 
       if (!useVierkern) {
+        // Nur oben/unten
         drawPieceCm(x, y, w, h, type);          // oben
-        drawPieceCm(x, -y - h, w, h, type);     // unten
+        drawPieceCm(x, -y - h, w, h, type);     // unten gespiegelt
       } else {
+        // Vier-Kern: vier Quadranten
         const absX = Math.abs(x);
-        drawPieceCm(absX,        y,      w, h, type);
-        drawPieceCm(-absX - w,   y,      w, h, type);
-        drawPieceCm(absX,       -y - h,  w, h, type);
-        drawPieceCm(-absX - w,  -y - h,  w, h, type);
+        drawPieceCm( absX,        y,      w, h, type);
+        drawPieceCm(-absX - w,    y,      w, h, type);
+        drawPieceCm( absX,       -y - h,  w, h, type);
+        drawPieceCm(-absX - w,   -y - h,  w, h, type);
       }
     });
 
