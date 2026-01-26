@@ -1,560 +1,438 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8" />
-  <title>Rundling / Kantholz Rechner</title>
-  <style>
-    body {
-      font-family: system-ui, sans-serif;
-      margin: 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background: #f5f5f5;
-    }
-    .container {
-      max-width: 960px;
-      width: 100%;
-      padding: 16px;
-      box-sizing: border-box;
-      background: #fff;
-      margin: 16px;
-      border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-    }
-    h1 {
-      margin-top: 0;
-      font-size: 24px;
-    }
-    fieldset {
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      margin-bottom: 12px;
-      padding: 8px 12px 10px;
-    }
-    legend {
-      padding: 0 4px;
-      font-weight: 600;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 12px;
-      align-items: center;
-      margin-bottom: 6px;
-    }
-    .row label {
-      min-width: 120px;
-    }
-    input[type="number"] {
-      width: 80px;
-      padding: 3px 4px;
-    }
-    .checkbox-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 16px;
-      align-items: center;
-    }
-    button {
-      padding: 6px 14px;
-      border-radius: 6px;
-      border: none;
-      cursor: pointer;
-      background: #2563eb;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 500;
-      margin: 8px 0;
-    }
-    button:hover {
-      background: #1d4ed8;
-    }
-    #canvas-wrapper {
-      display: flex;
-      justify-content: center;
-      margin-top: 10px;
-    }
-    canvas {
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      background: #fafafa;
-    }
-    #output {
-      white-space: pre-wrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      margin-top: 10px;
-      font-size: 13px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rundling / Kantholz Rechner</title>
+
+<style>
+  :root {
+    --bg: #f5f5f5;
+    --card: #ffffff;
+    --border: #d0d0d0;
+    --blue: #0ea5e9;
+    --green: #16a34a;
+    --yellow: #eab308;
+    --text: #222;
+  }
+  body {
+    margin:0; padding:0;
+    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  .container {
+    width:100%;
+    max-width:900px;
+    background:var(--card);
+    margin:12px;
+    padding:16px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+  }
+  h1 { margin-top:0; font-size:22px; }
+
+  fieldset {
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 12px;
+    margin-bottom:10px;
+  }
+  legend { padding:0 4px; font-weight:600; }
+
+  .row { display:flex; flex-wrap:wrap; gap:8px 12px; margin-bottom:6px; align-items:center; }
+  .row label { min-width:110px; }
+  input[type="number"] {
+    width:80px; padding:3px 4px;
+  }
+  .checkbox-group {
+    display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center;
+  }
+  button {
+    background:#2563eb;
+    color:#fff;
+    border:none;
+    border-radius:6px;
+    padding:8px 14px;
+    font-size:14px;
+    cursor:pointer;
+    margin-top:4px;
+  }
+  button:hover { background:#1d4ed8; }
+
+  .canvas-wrap {
+    width:100%;
+    display:flex;
+    justify-content:center;
+    margin-top:12px;
+  }
+  canvas {
+    width:100%;
+    height:auto;
+    min-width:300px;
+    aspect-ratio:1/1;
+    border:1px solid var(--border);
+    border-radius:8px;
+    background:#fafafa;
+  }
+
+  pre#output {
+    white-space:pre-wrap;
+    font-family:ui-monospace, Menlo, Consolas, monospace;
+    font-size:13px;
+    margin-top:10px;
+  }
+</style>
 </head>
 <body>
-  <div class="container">
-    <h1>Rundling / Kantholz Rechner</h1>
+<div class="container">
+  <h1>Rundling / Kantholz Rechner</h1>
 
-    <fieldset>
-      <legend>Stamm &amp; Schnitt</legend>
-      <div class="row">
-        <label for="stamm">Stamm-Ø (cm):</label>
-        <input id="stamm" type="number" value="60" step="1" min="1" />
-        <label for="kerf">Schnittbreite (mm):</label>
-        <input id="kerf" type="number" value="3" step="0.1" min="0" />
-      </div>
-
-      <div class="row checkbox-group">
-        <label><input id="werkstatt" type="checkbox" checked /> Werkstattmodus (real)</label>
-        <label><input id="kernfrei" type="checkbox" /> kernfrei</label>
-        <label><input id="vierkern" type="checkbox" /> Vier-Kern-Schnitt</label>
-        <label><input id="nurkreis" type="checkbox" /> nur im Kreis</label>
-      </div>
-
-      <div class="row checkbox-group">
-        <span><strong>Dreh-Optionen</strong></span>
-        <label><input id="rotAll" type="checkbox" /> alle 90° drehen (B↔H)</label>
-        <label><input id="rotOpt" type="checkbox" /> optimale Drehung pro Kantholz</label>
-      </div>
-      <div class="row">
-        <small>Wenn nichts angehakt ist → Originalmaße (Variante 1).</small>
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Kantholz 1</legend>
-      <div class="row">
-        <label for="b1">B:</label>
-        <input id="b1" type="number" value="10" step="0.1" min="0" />
-        <label for="h1">H:</label>
-        <input id="h1" type="number" value="16" step="0.1" min="0" />
-        <label for="max1">Max:</label>
-        <input id="max1" type="number" value="4" step="1" min="0" />
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Kantholz 2</legend>
-      <div class="row">
-        <label for="b2">B:</label>
-        <input id="b2" type="number" value="5" step="0.1" min="0" />
-        <label for="h2">H:</label>
-        <input id="h2" type="number" value="8" step="0.1" min="0" />
-        <label for="max2">Max:</label>
-        <input id="max2" type="number" value="10" step="1" min="0" />
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Kantholz 3 (Bretter)</legend>
-      <div class="row">
-        <label for="h3">Höhe:</label>
-        <input id="h3" type="number" value="5" step="0.1" min="0" />
-      </div>
-    </fieldset>
-
-    <button id="calcBtn">Berechnen</button>
-
-    <div id="canvas-wrapper">
-      <canvas id="canvas" width="600" height="600"></canvas>
+  <fieldset>
+    <legend>Stamm & Schnitt</legend>
+    <div class="row">
+      <label>Stamm-Ø (cm):</label>
+      <input id="d" type="number" value="60" step="1" min="1">
+      <label>Schnittbreite (mm):</label>
+      <input id="kerf" type="number" value="3" step="0.1" min="0">
     </div>
 
-    <div id="output"></div>
+    <div class="row checkbox-group">
+      <label><input id="werkstatt" type="checkbox" checked> Werkstattmodus (real)</label>
+      <label><input id="kernfrei" type="checkbox"> kernfrei</label>
+      <label><input id="vierkern" type="checkbox"> Vier-Kern-Schnitt</label>
+      <label><input id="nurkreis" type="checkbox"> nur im Kreis</label>
+    </div>
+
+    <div class="row"><strong>Dreh-Optionen</strong></div>
+    <div class="row checkbox-group">
+      <label><input id="rotAll" type="checkbox"> alle 90° drehen (B↔H)</label>
+      <label><input id="rotOpt" type="checkbox"> optimale Drehung pro Kantholz</label>
+    </div>
+    <div class="row"><small>wenn nichts angehakt → Originalmaße</small></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Kantholz 1</legend>
+    <div class="row">
+      <label>B:</label><input id="b1" type="number" value="10" step="0.1">
+      <label>H:</label><input id="h1" type="number" value="16" step="0.1">
+      <label>Max:</label><input id="max1" type="number" value="4" step="1">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Kantholz 2</legend>
+    <div class="row">
+      <label>B:</label><input id="b2" type="number" value="5" step="0.1">
+      <label>H:</label><input id="h2" type="number" value="8" step="0.1">
+      <label>Max:</label><input id="max2" type="number" value="12" step="1">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Bretter (Kantholz 3)</legend>
+    <div class="row">
+      <label>Höhe:</label><input id="hb" type="number" value="5" step="0.1">
+    </div>
+  </fieldset>
+
+  <button id="calc">Berechnen</button>
+
+  <div class="canvas-wrap">
+    <canvas id="cv"></canvas>
   </div>
 
-  <script>
-    // --- Hilfsfunktionen Geometrie ---------------------------------------
+  <pre id="output"></pre>
+</div>
 
-    function dist2(x, y) {
-      return x * x + y * y;
+<script>
+(function(){
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const out = document.getElementById("output");
+
+  function resizeCanvas(){
+    const w = cv.clientWidth;
+    cv.width = w * devicePixelRatio;
+    cv.height = w * devicePixelRatio;
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function dist2(x,y){ return x*x + y*y; }
+
+  function rectCorners(r){
+    const hw = r.w/2, hh = r.h/2;
+    return [
+      {x:r.x-hw, y:r.y-hh},
+      {x:r.x+hw, y:r.y-hh},
+      {x:r.x-hw, y:r.y+hh},
+      {x:r.x+hw, y:r.y+hh},
+    ];
+  }
+
+  function rectOk(r, R, onlyFull){
+    const c2 = dist2(r.x, r.y);
+    if(!onlyFull){
+      if(c2 > R*R+1e-6) return false;
     }
-
-    function rectCorners(rect) {
-      const hw = rect.w / 2;
-      const hh = rect.h / 2;
-      return [
-        { x: rect.x - hw, y: rect.y - hh },
-        { x: rect.x + hw, y: rect.y - hh },
-        { x: rect.x - hw, y: rect.y + hh },
-        { x: rect.x + hw, y: rect.y + hh },
-      ];
+    const cs = rectCorners(r);
+    for(const p of cs){
+      if(dist2(p.x, p.y) > R*R+1e-6) return false;
     }
+    return true;
+  }
 
-    function rectInCircle(rect, R, onlyFull) {
-      const c2 = dist2(rect.x, rect.y);
-      if (!onlyFull) {
-        return c2 <= R * R + 1e-6;
-      }
-      const corners = rectCorners(rect);
-      for (const p of corners) {
-        if (dist2(p.x, p.y) > R * R + 1e-6) return false;
-      }
-      return true;
+  function overlap(a,b){
+    return !(Math.abs(a.x-b.x) >= (a.w+b.w)/2 - 1e-6 ||
+             Math.abs(a.y-b.y) >= (a.h+b.h)/2 - 1e-6);
+  }
+
+  function noOverlap(r, list){
+    for(const o of list){
+      if(overlap(r,o)) return false;
     }
+    return true;
+  }
 
-    function rectsOverlap(a, b) {
-      const hwA = a.w / 2, hhA = a.h / 2;
-      const hwB = b.w / 2, hhB = b.h / 2;
-      if (Math.abs(a.x - b.x) >= hwA + hwB - 1e-6) return false;
-      if (Math.abs(a.y - b.y) >= hhA + hhB - 1e-6) return false;
-      return true;
+  function subtractIntervals(free, cutA, cutB){
+    const res=[];
+    for(const [a,b] of free){
+      if(cutB<=a || cutA>=b){
+        res.push([a,b]);
+      } else {
+        if(cutA>a+1e-6) res.push([a,cutA]);
+        if(cutB<b-1e-6) res.push([cutB,b]);
+      }
     }
+    return res;
+  }
 
-    function canPlace(rect, R, onlyFull, placed) {
-      if (!rectInCircle(rect, R, onlyFull)) return false;
-      for (const r of placed) {
-        if (rectsOverlap(rect, r)) return false;
+  function compute(){
+    const D = +document.getElementById("d").value;
+    const kerfMM = +document.getElementById("kerf").value;
+    const werkstatt = document.getElementById("werkstatt").checked;
+    const kernfrei = document.getElementById("kernfrei").checked;
+    const vier = document.getElementById("vierkern").checked;
+    const nurKreis = document.getElementById("nurkreis").checked;
+    const rotAll = document.getElementById("rotAll").checked;
+    const rotOpt = document.getElementById("rotOpt").checked;
+
+    let B1 = +document.getElementById("b1").value;
+    let H1 = +document.getElementById("h1").value;
+    let Max1 = +document.getElementById("max1").value;
+    let B2 = +document.getElementById("b2").value;
+    let H2 = +document.getElementById("h2").value;
+    let Max2 = +document.getElementById("max2").value;
+    let HB = +document.getElementById("hb").value;
+
+    if(D<=0) return {rects:[],R:0};
+    const R = D/2;
+    const S = werkstatt ? kerfMM/10 : 0;
+    const onlyFull = nurKreis;
+
+    function applyRot(B,H){
+      if(rotAll) return [H,B];
+      if(rotOpt){
+        // simple heuristic: longer side vertical to fill better
+        return (B>H)?[H,B]:[B,H];
       }
-      return true;
+      return [B,H];
     }
+    [B1,H1] = applyRot(B1,H1);
+    [B2,H2] = applyRot(B2,H2);
 
-    // Subtrahiert [cutA,cutB] aus Liste freier Intervalle
-    function subtractInterval(free, cutA, cutB) {
-      const res = [];
-      for (const [a, b] of free) {
-        if (cutB <= a || cutA >= b) {
-          res.push([a, b]); // kein Überlapp
-        } else {
-          if (cutA > a + 1e-6) res.push([a, cutA]);
-          if (cutB < b - 1e-6) res.push([cutB, b]);
-        }
-      }
-      return res;
-    }
+    const rects=[];
 
-    // --- Hauptberechnung -----------------------------------------------
+    // === Kantholz 1 ===
+    if(B1>0 && H1>0 && Max1>0){
+      const stepX = B1+S, stepY = H1+S;
+      const max1 = Max1;
+      let placed1=0;
 
-    function computeLayout(params) {
-      const {
-        D, kerfMM, werkstatt, kernfrei, vierKern, nurKreis,
-        B1, H1, Max1,
-        B2, H2, Max2,
-        H3,
-        rotAll, rotOpt,
-      } = params;
-
-      const R = D / 2;
-      const kerf = werkstatt ? kerfMM / 10.0 : 0; // mm → cm
-      const onlyFull = !!nurKreis;
-
-      // Orientierungen Kantholz 1 & 2
-      let w1 = B1, h1 = H1;
-      let w2 = B2, h2 = H2;
-
-      if (rotAll) {
-        [w1, h1] = [h1, w1];
-        [w2, h2] = [h2, w2];
-      } else if (rotOpt) {
-        function bestOrient(w, h) {
-          if (w <= 0 || h <= 0) return [w, h];
-          const fitWH = Math.floor(D / (h + kerf)) * Math.floor(D / (w + kerf));
-          const fitHW = Math.floor(D / (w + kerf)) * Math.floor(D / (h + kerf));
-          return fitHW > fitWH ? [h, w] : [w, h];
-        }
-        [w1, h1] = bestOrient(w1, h1);
-        [w2, h2] = bestOrient(w2, h2);
-      }
-
-      const rects = [];
-
-      // --- 2. Kantholz 1 -------------------------------------------------
-      const hasK1 = w1 > 0 && h1 > 0 && (Max1 === null || Max1 > 0);
-      const max1 = Max1 === null || Max1 <= 0 ? Infinity : Max1;
-
-      function placeK1Central() {
-        let count = 0;
-        if (!hasK1) return;
-        let step = h1 + kerf;
-        let y = 0;
-
-        // y = 0 zuerst
-        let r0 = { x: 0, y: 0, w: w1, h: h1, type: 1 };
-        if (canPlace(r0, R, onlyFull, rects)) {
-          rects.push(r0);
-          count++;
-        }
-
-        for (let n = 1; count < max1; n++) {
-          const dy = n * step;
-          const rUp = { x: 0, y: dy, w: w1, h: h1, type: 1 };
-          const rDown = { x: 0, y: -dy, w: w1, h: h1, type: 1 };
-          let placedAny = false;
-          if (count < max1 && canPlace(rUp, R, onlyFull, rects)) {
-            rects.push(rUp);
-            count++;
-            placedAny = true;
-          }
-          if (count < max1 && canPlace(rDown, R, onlyFull, rects)) {
-            rects.push(rDown);
-            count++;
-            placedAny = true;
-          }
-          if (!placedAny) break;
-        }
-      }
-
-      function placeK1Kernfrei() {
-        if (!hasK1) return;
-        const max = max1;
-        let count = 0;
-        const x0 = kerf / 2 + w1 / 2; // Innenkante an Kernschnitt
-        const step = h1 + kerf;
-
-        function fillColumn(xSign) {
-          if (count >= max) return;
-          // y = 0 zuerst
-          let r0 = { x: xSign * x0, y: 0, w: w1, h: h1, type: 1 };
-          if (canPlace(r0, R, onlyFull, rects)) {
-            rects.push(r0); count++;
-          }
-          for (let n = 1; count < max; n++) {
-            const dy = n * step;
-            const rUp = { x: xSign * x0, y: dy, w: w1, h: h1, type: 1 };
-            const rDown = { x: xSign * x0, y: -dy, w: w1, h: h1, type: 1 };
-            let any = false;
-            if (count < max && canPlace(rUp, R, onlyFull, rects)) {
-              rects.push(rUp); count++; any = true;
+      function placePattern(centerXs){
+        for(const cx0 of centerXs){
+          let i=0;
+          while(true){
+            const y = i*stepY;
+            let anyPlaced=false;
+            for(const yy of (i===0?[0]:[y,-y])){
+              for(const signX of [-1,0,1]){
+                const cx = cx0 + signX*stepX;
+                if(Math.abs(cx)+B1/2 > R) continue;
+                const r={x:cx,y:yy,w:B1,h:H1,type:1};
+                if(rectOk(r,R,onlyFull) && noOverlap(r,rects)){
+                  rects.push(r); placed1++; anyPlaced=true;
+                  if(placed1>=max1) return;
+                }
+              }
             }
-            if (count < max && canPlace(rDown, R, onlyFull, rects)) {
-              rects.push(rDown); count++; any = true;
-            }
-            if (!any) break;
-          }
-        }
-
-        fillColumn(+1);
-        fillColumn(-1);
-      }
-
-      function placeK1VierKern() {
-        if (!hasK1) return;
-        const max = max1;
-        let count = 0;
-        const x0 = kerf / 2 + w1 / 2;
-        const y0 = kerf / 2 + h1 / 2;
-        const step = h1 + kerf;
-
-        function fillColumn(xSign) {
-          for (let k = 0; ; k++) {
-            if (count >= max) return;
-            const yPos = y0 + k * step;
-            if (yPos - h1 / 2 > R) break;
-            const rUp = { x: xSign * x0, y: yPos, w: w1, h: h1, type: 1 };
-            const rDown = { x: xSign * x0, y: -yPos, w: w1, h: h1, type: 1 };
-            if (count < max && canPlace(rUp, R, onlyFull, rects)) {
-              rects.push(rUp); count++;
-            }
-            if (count < max && canPlace(rDown, R, onlyFull, rects)) {
-              rects.push(rDown); count++;
-            }
-            if (yPos + h1 / 2 > R) break;
-          }
-        }
-
-        fillColumn(+1);
-        fillColumn(-1);
-      }
-
-      if (hasK1) {
-        if (vierKern) placeK1VierKern();
-        else if (kernfrei) placeK1Kernfrei();
-        else placeK1Central();
-      }
-
-      // --- 3. Kantholz 2 -------------------------------------------------
-      const hasK2 = w2 > 0 && h2 > 0 && (Max2 === null || Max2 > 0);
-      const max2 = Max2 === null || Max2 <= 0 ? Infinity : Max2;
-
-      if (hasK2) {
-        let count2 = 0;
-        const stepY = h2 + kerf;
-        const stepX = w2 + kerf;
-
-        // Reihen von Mitte nach außen
-        function tryRow(yRow) {
-          if (count2 >= max2) return;
-          const yAbs = Math.abs(yRow);
-          if (yAbs + h2 / 2 > R) return;
-          const xLimit = Math.sqrt(Math.max(0, R * R - Math.pow(yAbs + h2 / 2, 2)));
-          const maxX = xLimit - w2 / 2;
-          if (maxX <= 0) return;
-
-          // x = 0 zuerst
-          const tryPlace = (x) => {
-            if (count2 >= max2) return;
-            const r = { x, y: yRow, w: w2, h: h2, type: 2 };
-            if (canPlace(r, R, onlyFull, rects)) {
-              rects.push(r);
-              count2++;
-            }
-          };
-
-          tryPlace(0);
-
-          for (let k = 1; ; k++) {
-            const x = k * stepX;
-            if (x > maxX) break;
-            tryPlace(x);
-            tryPlace(-x);
-          }
-        }
-
-        // y=0, dann ±stepY, ...
-        tryRow(0);
-        for (let n = 1; count2 < max2; n++) {
-          const y = n * stepY;
-          if (y - h2 / 2 > R) break;
-          tryRow(y);
-          tryRow(-y);
-        }
-      }
-
-      // --- 4. Bretter (Kantholz 3) ---------------------------------------
-      const hasBoards = H3 > 0;
-      if (hasBoards) {
-        const stepY = H3 + kerf;
-
-        for (let n = 0; ; n++) {
-          const yRow = -R + H3 / 2 + n * stepY;
-          if (yRow + H3 / 2 > R + 1e-6) break;
-
-          const yAbs = Math.abs(yRow);
-          if (yAbs + H3 / 2 > R) continue;
-          const xLimit = Math.sqrt(Math.max(0, R * R - Math.pow(yAbs + H3 / 2, 2)));
-          let free = [[-xLimit, xLimit]];
-
-          // Blockierte Intervalle durch K1+K2
-          for (const r of rects) {
-            if (r.type === 3) continue;
-            const overlapY = Math.abs(yRow - r.y) <= (r.h + H3) / 2;
-            if (!overlapY) continue;
-            const a = r.x - r.w / 2 - kerf / 2;
-            const b = r.x + r.w / 2 + kerf / 2;
-            free = subtractInterval(free, a, b);
-            if (free.length === 0) break;
-          }
-
-          for (const [a, b] of free) {
-            const w = b - a;
-            if (w <= 0.2) continue; // sehr kleine Rester ignorieren
-            const x = (a + b) / 2;
-            const rect = { x, y: yRow, w, h: H3, type: 3 };
-            if (rectInCircle(rect, R, onlyFull)) {
-              rects.push(rect);
-            }
+            if(!anyPlaced) break;
+            i++;
           }
         }
       }
 
-      return { rects, R };
+      if(vier){
+        const cx = (S/2+B1/2);
+        placePattern([+cx,-cx]);
+      } else if(kernfrei){
+        const cx = (S/2+B1/2);
+        placePattern([+cx,-cx]);
+      } else {
+        placePattern([0]);
+      }
     }
 
-    // --- Zeichnen & Ausgabe ---------------------------------------------
+    // === Kantholz 2 ===
+    if(B2>0 && H2>0 && Max2>0){
+      const max2=Max2;
+      const stepY=H2+S, stepX=B2+S;
+      let placed2=0;
 
-    function drawLayout(canvas, data, D) {
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const yMax = R;
+      for(let row=0; ; row++){
+        const y=row*stepY;
+        for(const yy of (row===0?[0]:[y,-y])){
+          if(Math.abs(yy)+H2/2 > R) continue;
+          const xMaxCircle = Math.sqrt(Math.max(0,R*R - (yy+H2/2)**2));
+          let free=[[ -xMaxCircle, +xMaxCircle ]];
+          for(const r of rects){
+            if(r.type===3) continue;
+            const overlapY = Math.abs(yy-r.y) <= (r.h+H2)/2;
+            if(!overlapY) continue;
+            const cutA=r.x-r.w/2-S/2;
+            const cutB=r.x+r.w/2+S/2;
+            free=subtractIntervals(free,cutA,cutB);
+            if(free.length===0) break;
+          }
+          for(const [a,b] of free){
+            for(let x=a+B2/2; x<=b-B2/2+1e-6; x+=stepX){
+              const r={x,y:yy,w:B2,h:H2,type:2};
+              if(rectOk(r,R,onlyFull) && noOverlap(r,rects)){
+                rects.push(r); placed2++;
+                if(placed2>=max2) break;
+              }
+            }
+            if(placed2>=max2) break;
+          }
+          if(placed2>=max2) break;
+        }
+        if(placed2>=max2) break;
+        if(row*stepY + H2/2 > yMax) break;
+      }
+    }
 
-      const { rects, R } = data;
-      const w = canvas.width;
-      const h = canvas.height;
-      const margin = 40;
-      const radiusPx = Math.min(w, h) / 2 - margin;
-      const scale = radiusPx / R;
-      const cx = w / 2;
-      const cy = h / 2;
+    // === Bretter (horizontal + vertikal) ===
+    if(HB>0){
+      // horizontal:
+      const stepY=HB+S;
+      for(let y=-R+HB/2; y<=R-HB/2+1e-6; y+=stepY){
+        const xMax = Math.sqrt(Math.max(0,R*R - (y+HB/2)**2));
+        let free=[[ -xMax, +xMax ]];
+        for(const r of rects){
+          if(r.type===3) continue;
+          const overlapY = Math.abs(y-r.y) <= (r.h+HB)/2;
+          if(!overlapY) continue;
+          const cutA=r.x-r.w/2-S/2;
+          const cutB=r.x+r.w/2+S/2;
+          free=subtractIntervals(free,cutA,cutB);
+          if(free.length===0) break;
+        }
+        for(const [a,b] of free){
+          const width=b-a;
+          if(width<=0.2) continue;
+          const cx=(a+b)/2;
+          const r={x:cx,y,w:width,h:HB,type:3};
+          if(rectOk(r,R,onlyFull)){ rects.push(r); }
+        }
+      }
+      // vertikal:
+      const stepX=HB+S;
+      for(let x=-R+HB/2; x<=R-HB/2+1e-6; x+=stepX){
+        const yMax = Math.sqrt(Math.max(0,R*R - (x+HB/2)**2));
+        let freeY=[[-yMax,+yMax]];
+        for(const r of rects){
+          if(r.type===3) continue;
+          const overlapX = Math.abs(x-r.x) <= (r.w+HB)/2;
+          if(!overlapX) continue;
+          const cutA=r.y-r.h/2-S/2;
+          const cutB=r.y+r.h/2+S/2;
+          freeY=subtractIntervals(freeY,cutA,cutB);
+          if(freeY.length===0) break;
+        }
+        for(const [c,d] of freeY){
+          const height=d-c;
+          if(height<=0.2) continue;
+          const cy=(c+d)/2;
+          const r={x,y:cy,w:HB,h:height,type:3};
+          if(rectOk(r,R,onlyFull)){ rects.push(r); }
+        }
+      }
+    }
 
-      // Kreis
-      ctx.strokeStyle = "#999";
-      ctx.lineWidth = 2;
+    return {rects,R};
+  }
+
+  function draw(data){
+    const {rects,R}=data;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.resetTransform();
+    ctx.scale(devicePixelRatio,devicePixelRatio);
+
+    const w=cv.clientWidth, h=cv.clientWidth;
+    const margin=10;
+    const radiusPx=(w/2-margin);
+    const scale=radiusPx/R;
+    const cx=w/2, cy=h/2;
+
+    ctx.strokeStyle="#888";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.arc(cx,cy,radiusPx,0,Math.PI*2);
+    ctx.stroke();
+
+    for(const r of rects){
+      let col = (r.type===1) ? "#16a34a88" :
+                (r.type===2) ? "#0ea5e988" :
+                               "#eab30888";
+      ctx.fillStyle=col;
+      ctx.strokeStyle=col.replace("88","ff");
+      const px=cx + r.x*scale;
+      const py=cy - r.y*scale;
       ctx.beginPath();
-      ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Rechtecke
-      for (const r of rects) {
-        let color;
-        if (r.type === 1) color = "#16a34a";       // K1
-        else if (r.type === 2) color = "#0ea5e9";  // K2
-        else color = "#eab308";                    // Bretter
-
-        const x = cx + r.x * scale;
-        const y = cy - r.y * scale;
-        const wpx = r.w * scale;
-        const hpx = r.h * scale;
-
-        ctx.fillStyle = color + "88";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.rect(x - wpx / 2, y - hpx / 2, wpx, hpx);
-        ctx.fill();
-        ctx.stroke();
-      }
+      ctx.rect(px-r.w*scale/2, py-r.h*scale/2,
+               r.w*scale, r.h*scale);
+      ctx.fill(); ctx.stroke();
     }
+  }
 
-    function summarize(rects) {
-      const groups = {};
-      for (const r of rects) {
-        const w = +r.w.toFixed(1);
-        const h = +r.h.toFixed(1);
-        let label;
-        if (r.type === 1) label = `Kantholz 1 ${w} × ${h} cm`;
-        else if (r.type === 2) label = `Kantholz 2 ${w} × ${h} cm`;
-        else label = `Bretter ${w} × ${h} cm`;
-        groups[label] = (groups[label] || 0) + 1;
-      }
-      const lines = ["Ergebnis"];
-      const keys = Object.keys(groups).sort();
-      for (const k of keys) {
-        lines.push(`${groups[k]} Stk ${k}`);
-      }
-      if (keys.length === 0) lines.push("–");
-      return lines.join("\n");
+  function summarize(rects){
+    const g={};
+    for(const r of rects){
+      const w=r.w.toFixed(1), h=r.h.toFixed(1);
+      const key=(r.type===1?"Kantholz 1":
+                 r.type===2?"Kantholz 2":"Bretter")
+                 +" "+w+"×"+h+" cm";
+      g[key]=(g[key]||0)+1;
     }
+    const keys=Object.keys(g).sort();
+    return keys.length?keys.map(k=>`${g[k]} Stk ${k}`).join("\n"):"–";
+  }
 
-    // --- Event ----------------------------------------------------------
+  document.getElementById("calc").onclick=()=>{
+    const data=compute();
+    draw(data);
+    out.textContent=summarize(data.rects);
+  };
 
-    document.getElementById("calcBtn").addEventListener("click", () => {
-      const D = parseFloat(document.getElementById("stamm").value) || 0;
-      const kerfMM = parseFloat(document.getElementById("kerf").value) || 0;
-
-      const werkstatt = document.getElementById("werkstatt").checked;
-      const kernfrei = document.getElementById("kernfrei").checked;
-      const vierKern = document.getElementById("vierkern").checked;
-      const nurKreis = document.getElementById("nurkreis").checked;
-
-      const rotAll = document.getElementById("rotAll").checked;
-      const rotOpt = document.getElementById("rotOpt").checked;
-
-      const B1 = parseFloat(document.getElementById("b1").value) || 0;
-      const H1 = parseFloat(document.getElementById("h1").value) || 0;
-      const Max1 = parseInt(document.getElementById("max1").value) || 0;
-
-      const B2 = parseFloat(document.getElementById("b2").value) || 0;
-      const H2 = parseFloat(document.getElementById("h2").value) || 0;
-      const Max2 = parseInt(document.getElementById("max2").value) || 0;
-
-      const H3 = parseFloat(document.getElementById("h3").value) || 0;
-
-      if (D <= 0) {
-        alert("Bitte Stamm-Ø > 0 angeben.");
-        return;
-      }
-
-      const params = {
-        D, kerfMM, werkstatt, kernfrei, vierKern, nurKreis,
-        B1, H1, Max1: Max1 || null,
-        B2, H2, Max2: Max2 || null,
-        H3,
-        rotAll, rotOpt,
-      };
-
-      const layout = computeLayout(params);
-      drawLayout(document.getElementById("canvas"), layout, D);
-      document.getElementById("output").textContent = summarize(layout.rects);
-    });
-
-    // Initiale Berechnung
-    document.getElementById("calcBtn").click();
-  </script>
+  document.getElementById("calc").click();
+})();
+</script>
 </body>
 </html>
